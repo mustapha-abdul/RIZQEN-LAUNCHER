@@ -1,4 +1,4 @@
-name: Build RIZQEN SCAN APK
+name: Build RIZQEN CITY APK
 on:
   push:
     branches: [main]
@@ -21,7 +21,7 @@ jobs:
         run: gradle --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: RIZQEN-SCAN-APK
+          name: RIZQEN-CITY-FIRST-PLAYABLE-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30

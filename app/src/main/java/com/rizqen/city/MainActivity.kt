@@ -21,7 +21,7 @@ private class PartyView(ctx:Context):View(ctx) {
  private var screen=0; private var mode=0; private var score=0; private var best=prefs.getInt("best",0); private var elapsed=0f; private var last=System.nanoTime(); private var round=0
  private var playerY=0f; private var velocity=0f; private val obstacles=mutableListOf<Float>()
  private var tx=0f; private var ty=0f; private var prompt=0; private var order=intArrayOf(0,1,2,3)
- private val pairs=intArrayOf(0,1,2,3,0,1,2,3).toList().shuffled().toIntArray()
+ private val pairs=(0..7).flatMap { listOf(it,it) }.shuffled().toIntArray()
  private val chosen=mutableListOf<Int>(); private val found=mutableSetOf<Int>(); private var revealUntil=0L
  private var a=4; private var b=5; private var answers=intArrayOf(9,7,8,10)
  override fun onDraw(c:Canvas) {
@@ -54,7 +54,7 @@ private class PartyView(ctx:Context):View(ctx) {
    0->{val g=h*.74f;p.color=Color.rgb(48,61,81);c.drawRect(0f,g,w,h,p);p.color=gold;c.drawRect(0f,g,w,g+3*s,p);obstacles.forEach{box(c,RectF(it-14*s,g-35*s,it+14*s,g),colors[0],7*s)};p.color=colors[3];c.drawCircle(w*.22f,g-22*s-playerY,21*s,p);t(c,"TAP ANYWHERE TO JUMP",w/2,h*.39f,14*s,cream,true,true);t(c,"Avoid the blocks and last 60 seconds",w/2,h*.43f,10*s,Color.LTGRAY,false,true)}
    1->{t(c,"TAP THE TARGET!",w/2,h*.26f,18*s,cream,true,true);p.color=colors[1];c.drawCircle(tx,ty,42*s,p);p.color=Color.WHITE;c.drawCircle(tx-11*s,ty-12*s,9*s,p);t(c,"HITS  $score",w/2,h*.83f,15*s,gold,true,true)}
    2->{t(c,"FIND THIS COLOUR",w/2,h*.25f,13*s,Color.LTGRAY,true,true);t(c,names[prompt],w/2,h*.35f,30*s,cream,true,true);val bw=(w-66*s)/2;val bh=70*s;for(i in 0..3){val x=22*s+(i%2)*(bw+22*s);val y=h*.45f+(i/2)*(bh+14*s);box(c,RectF(x,y,x+bw,y+bh),colors[order[i]])};t(c,"ROUND  "+(round+1)+" / 10",w/2,h*.85f,11*s,gold,true,true)}
-   3->{t(c,"REMEMBER THE PAIRS",w/2,h*.22f,13*s,Color.LTGRAY,true,true);val size=min((w-64*s)/4,h*.12f);val gap=7*s;for(i in 0..15){val x=(w-4*size-3*gap)/2+(i%4)*(size+gap);val y=h*.30f+(i/4)*(size+gap);val show=System.currentTimeMillis()<revealUntil||i in chosen||i in found;box(c,RectF(x,y,x+size,y+size),if(show)colors[pairs[i%8]] else Color.rgb(55,68,95),10*s);t(c,if(show)listOf("★","●","◆","♥")[pairs[i%8]] else "?",x+size/2,y+size*.67f,size*.43f,Color.WHITE,true,true)};t(c,"PAIRS  "+(found.size/2)+" / 8",w/2,h*.87f,12*s,gold,true,true)}
+   3->{t(c,"REMEMBER THE PAIRS",w/2,h*.22f,13*s,Color.LTGRAY,true,true);val size=min((w-64*s)/4,h*.12f);val gap=7*s;for(i in 0..15){val x=(w-4*size-3*gap)/2+(i%4)*(size+gap);val y=h*.30f+(i/4)*(size+gap);val show=System.currentTimeMillis()<revealUntil||i in chosen||i in found;box(c,RectF(x,y,x+size,y+size),if(show)colors[pairs[i]] else Color.rgb(55,68,95),10*s);t(c,if(show)listOf("★","●","◆","♥")[pairs[i]%4] else "?",x+size/2,y+size*.67f,size*.43f,Color.WHITE,true,true)};t(c,"PAIRS  "+(found.size/2)+" / 8",w/2,h*.87f,12*s,gold,true,true)}
    4->{t(c,"SOLVE IT QUICK!",w/2,h*.25f,13*s,Color.LTGRAY,true,true);t(c,"$a + $b = ?",w/2,h*.39f,34*s,cream,true,true);val bw=(w-66*s)/2;val bh=62*s;for(i in 0..3){val x=22*s+(i%2)*(bw+22*s);val y=h*.51f+(i/2)*(bh+14*s);box(c,RectF(x,y,x+bw,y+bh),colors[i],15*s);t(c,answers[i].toString(),x+bw/2,y+bh*.65f,21*s,Color.WHITE,true,true)};t(c,"ROUND  "+(round+1)+" / 10",w/2,h*.87f,12*s,gold,true,true)}
   };t(c,"TAP BACK TO RETURN",w/2,h-18*s,9*s,Color.GRAY,true,true)
  }
@@ -73,7 +73,7 @@ private class PartyView(ctx:Context):View(ctx) {
    0->if(playerY<=0)velocity=560*s
    1->if(hypot(x-tx,y-ty)<58*s){score+=10;target()}else score=max(0,score-2)
    2->{val bw=(w-66*s)/2;val bh=70*s;for(i in 0..3){val xx=22*s+(i%2)*(bw+22*s);val yy=h*.45f+(i/2)*(bh+14*s);if(RectF(xx,yy,xx+bw,yy+bh).contains(x,y)){if(order[i]==prompt)score+=10 else score=max(0,score-3);round++;if(round>=10)finish()else colorRound();break}}}
-   3->{if(System.currentTimeMillis()<revealUntil)return true;val size=min((w-64*s)/4,h*.12f);val gap=7*s;for(i in 0..15){val xx=(w-4*size-3*gap)/2+(i%4)*(size+gap);val yy=h*.30f+(i/4)*(size+gap);if(RectF(xx,yy,xx+size,yy+size).contains(x,y)&&i !in chosen&&i !in found){chosen.add(i);if(chosen.size==2){if(pairs[chosen[0]%8]==pairs[chosen[1]%8]){found.addAll(chosen);score+=20}else score=max(0,score-2);chosen.clear();if(found.size==16)finish()};break}}}
+   3->{if(System.currentTimeMillis()<revealUntil)return true;val size=min((w-64*s)/4,h*.12f);val gap=7*s;for(i in 0..15){val xx=(w-4*size-3*gap)/2+(i%4)*(size+gap);val yy=h*.30f+(i/4)*(size+gap);if(RectF(xx,yy,xx+size,yy+size).contains(x,y)&&i !in chosen&&i !in found){chosen.add(i);if(chosen.size==2){if(pairs[chosen[0]]==pairs[chosen[1]]){found.addAll(chosen);score+=20}else score=max(0,score-2);chosen.clear();if(found.size==16)finish()};break}}}
    4->{val bw=(w-66*s)/2;val bh=62*s;for(i in 0..3){val xx=22*s+(i%2)*(bw+22*s);val yy=h*.51f+(i/2)*(bh+14*s);if(RectF(xx,yy,xx+bw,yy+bh).contains(x,y)){if(answers[i]==a+b)score+=10 else score=max(0,score-3);round++;if(round>=10)finish()else mathRound();break}}}
   };invalidate();return true
  }

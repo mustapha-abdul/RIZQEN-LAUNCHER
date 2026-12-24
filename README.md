@@ -1,34 +1,18 @@
-# RIZQEN LAUNCHER
+# RIZQEN SCAN
 
-A premium Android home-screen launcher by RIZQEN INTERNATIONAL.
+An Android document scanner for capturing paper pages, correcting perspective, recognising printed text on-device, and combining multiple pages into an A4 PDF.
 
-**Design direction:** dark glass surfaces, champagne-gold accents, elegant typography, fluid motion, and a clean app grid.
+## First implementation
+- Camera capture and image import
+- OpenCV page-edge detection and perspective correction
+- Colour and grayscale scan modes
+- On-device OCR using ML Kit
+- Multi-page A4 PDF export and Android sharing
+- OCR text exported to a companion TXT file
+- GitHub Actions builds a debug APK on pushes to main and manual runs
 
-## Project status
+## Build artifact
+Open the repository's **Actions** tab, select the latest successful **Build RIZQEN SCAN APK** run, and download the **RIZQEN-SCAN-APK** artifact.
 
-Early foundation. The first milestone is a real Android HOME launcher that can display and open installed apps. Widgets, wallpaper controls, folders, gestures, search improvements, and theme settings will follow.
-
-## Tech stack
-
-- Kotlin
-- Jetpack Compose
-- Material 3
-- Android launcher intent (MAIN / HOME / DEFAULT)
-
-## Open the project
-
-1. Install the latest stable Android Studio.
-2. Clone this repository.
-3. Open the repository folder in Android Studio.
-4. Allow Gradle to sync and install the required Android SDK.
-5. Run the `app` configuration on an Android device or emulator.
-
-The initial source targets Android SDK 35 and Java 17. Android Studio can generate or update local Gradle wrapper files when opening the project.
-
-## Make it the default home screen
-
-Install and launch the app. Press the device Home button and choose **RIZQEN LAUNCHER**. Select **Always** to make it the default launcher. You can change this later in Android Settings > Apps > Default apps > Home app.
-
-## Privacy
-
-The launcher queries activities that declare the Android launcher intent so it can show apps the user can open. It does not upload the installed-app list.
+## Current limitation
+The PDF pages are image-based in this first implementation. OCR text is saved separately as TXT; selectable/searchable text embedded inside the PDF is a follow-up enhancement. Edge detection works best with a visible page boundary, good lighting, and a contrasting background.

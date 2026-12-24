@@ -95,13 +95,11 @@ class MainActivity : ComponentActivity() {
         return packageManager.queryIntentActivities(intent, 0)
             .mapNotNull { info ->
                 val packageName = info.activityInfo?.packageName ?: return@mapNotNull null
-                if (packageName == packageName) {
-                    LaunchableApp(
-                        label = info.loadLabel(packageManager).toString(),
-                        packageName = packageName,
-                        icon = info.loadIcon(packageManager)
-                    )
-                } else null
+                LaunchableApp(
+                    label = info.loadLabel(packageManager).toString(),
+                    packageName = packageName,
+                    icon = info.loadIcon(packageManager)
+                )
             }
             .distinctBy { it.packageName }
             .sortedBy { it.label.lowercase(Locale.getDefault()) }

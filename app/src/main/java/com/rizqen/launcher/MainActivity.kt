@@ -41,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +59,7 @@ import android.widget.ImageView
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 private val Ink = Color(0xFF090A0D)
 private val Panel = Color(0xFF17191F).copy(alpha = 0.78f)
@@ -122,9 +124,14 @@ private fun RizqenHome(
         if (search.isBlank()) apps
         else apps.filter { it.label.contains(search, ignoreCase = true) }
     }
-    val date = remember {
-        SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date())
+    val currentTime by produceState(initialValue = Date()) {
+        while (true) {
+            value = Date()
+            delay(1_000)
+        }
     }
+    val date = SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(currentTime)
+    val clock = SimpleDateFormat("HH:mm", Locale.getDefault()).format(currentTime)
 
     Box(
         modifier = Modifier
@@ -149,7 +156,7 @@ private fun RizqenHome(
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()),
+                        clock,
                         color = Color.White,
                         fontSize = 54.sp,
                         fontWeight = FontWeight.Light,

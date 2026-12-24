@@ -1,232 +1,80 @@
 package com.rizqen.city
-
 import android.app.Activity
-import android.opengl.GLES20
-import android.opengl.GLSurfaceView
-import android.opengl.Matrix
 import android.os.Bundle
+import android.content.Context
+import android.graphics.*
 import android.view.MotionEvent
 import android.view.View
-import android.widget.FrameLayout
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Color
-import android.graphics.Typeface
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import java.nio.FloatBuffer
-import javax.microedition.khronos.egl.EGLConfig
-import javax.microedition.khronos.opengles.GL10
 import kotlin.math.*
+import kotlin.random.Random
 
-class MainActivity : Activity() {
-    private lateinit var world: CitySurface
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE)
-        val root = FrameLayout(this)
-        world = CitySurface(this)
-        root.addView(world)
-        root.addView(TouchHud(this, world))
-        setContentView(root)
-    }
-    override fun onResume() { super.onResume(); if (::world.isInitialized) world.onResume() }
-    override fun onPause() { if (::world.isInitialized) world.onPause(); super.onPause() }
+class MainActivity: Activity() {
+ override fun onCreate(savedInstanceState:Bundle?) { super.onCreate(savedInstanceState); window.decorView.systemUiVisibility=View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY; setContentView(PartyView(this)) }
 }
-
-private class CitySurface(activity: Activity) : GLSurfaceView(activity) {
-    val game = CityRenderer()
-    init {
-        setEGLContextClientVersion(2)
-        setRenderer(game)
-        renderMode = RENDERMODE_CONTINUOUSLY
-        preserveEGLContextOnPause = true
-    }
-}
-
-private class CityRenderer : GLSurfaceView.Renderer {
-    @Volatile var joyX = 0f
-    @Volatile var joyY = 0f
-    @Volatile var driving = false
-    private var px = 0f
-    private var pz = 5f
-    private var yaw = 0f
-    private var aspect = 1f
-    private var program = 0
-    private var posHandle = 0
-    private var mvpHandle = 0
-    private var colorHandle = 0
-    private val projection = FloatArray(16)
-    private val view = FloatArray(16)
-    private val model = FloatArray(16)
-    private val vp = FloatArray(16)
-    private val mvp = FloatArray(16)
-    private lateinit var cube: FloatBuffer
-    private val vertexShader = "attribute vec3 aPosition; uniform mat4 uMVP; void main(){ gl_Position=uMVP*vec4(aPosition,1.0); }"
-    private val fragmentShader = "precision mediump float; uniform vec4 uColor; void main(){ gl_FragColor=uColor; }"
-
-    override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
-        GLES20.glClearColor(0.48f, 0.72f, 0.88f, 1f)
-        GLES20.glEnable(GLES20.GL_DEPTH_TEST)
-        GLES20.glEnable(GLES20.GL_CULL_FACE)
-        program = GLES20.glCreateProgram()
-        val vs = shader(GLES20.GL_VERTEX_SHADER, vertexShader)
-        val fs = shader(GLES20.GL_FRAGMENT_SHADER, fragmentShader)
-        GLES20.glAttachShader(program, vs); GLES20.glAttachShader(program, fs); GLES20.glLinkProgram(program)
-        posHandle = GLES20.glGetAttribLocation(program, "aPosition")
-        mvpHandle = GLES20.glGetUniformLocation(program, "uMVP")
-        colorHandle = GLES20.glGetUniformLocation(program, "uColor")
-        val vertices = floatArrayOf(
-            -0.5f,-0.5f,0.5f, 0.5f,-0.5f,0.5f, 0.5f,0.5f,0.5f, -0.5f,-0.5f,0.5f, 0.5f,0.5f,0.5f, -0.5f,0.5f,0.5f,
-            0.5f,-0.5f,-0.5f, -0.5f,-0.5f,-0.5f, -0.5f,0.5f,-0.5f, 0.5f,-0.5f,-0.5f, -0.5f,0.5f,-0.5f, 0.5f,0.5f,-0.5f,
-            -0.5f,-0.5f,-0.5f, -0.5f,-0.5f,0.5f, -0.5f,0.5f,0.5f, -0.5f,-0.5f,-0.5f, -0.5f,0.5f,0.5f, -0.5f,0.5f,-0.5f,
-            0.5f,-0.5f,0.5f, 0.5f,-0.5f,-0.5f, 0.5f,0.5f,-0.5f, 0.5f,-0.5f,0.5f, 0.5f,0.5f,-0.5f, 0.5f,0.5f,0.5f,
-            -0.5f,0.5f,0.5f, 0.5f,0.5f,0.5f, 0.5f,0.5f,-0.5f, -0.5f,0.5f,0.5f, 0.5f,0.5f,-0.5f, -0.5f,0.5f,-0.5f,
-            -0.5f,-0.5f,-0.5f, 0.5f,-0.5f,-0.5f, 0.5f,-0.5f,0.5f, -0.5f,-0.5f,-0.5f, 0.5f,-0.5f,0.5f, -0.5f,-0.5f,0.5f
-        )
-        cube = ByteBuffer.allocateDirect(vertices.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
-        cube.put(vertices).position(0)
-    }
-    private fun shader(type: Int, source: String): Int {
-        val s = GLES20.glCreateShader(type); GLES20.glShaderSource(s, source); GLES20.glCompileShader(s); return s
-    }
-    override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
-        GLES20.glViewport(0,0,width,height); aspect = width.toFloat()/height.coerceAtLeast(1)
-        Matrix.perspectiveM(projection,0,62f,aspect,0.1f,180f)
-    }
-    override fun onDrawFrame(gl: GL10?) {
-        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
-        val turn = joyX * 2.1f
-        yaw += turn * 0.025f
-        val speed = if (driving) 0.22f else 0.105f
-        val forward = -joyY * speed
-        px += sin(yaw) * forward
-        pz += cos(yaw) * forward
-        px = px.coerceIn(-34f,34f); pz = pz.coerceIn(-34f,34f)
-        val camX = px - sin(yaw)*8.5f
-        val camZ = pz - cos(yaw)*8.5f
-        Matrix.setLookAtM(view,0,camX,5.8f,camZ,px,1.1f,pz,0f,1f,0f)
-        Matrix.multiplyMM(vp,0,projection,0,view,0)
-        GLES20.glUseProgram(program)
-        // Grass base and city roads
-        box(0f,-0.22f,0f,90f,0.35f,90f,0.20f,0.43f,0.27f)
-        box(0f,-0.02f,0f,7f,0.08f,90f,0.16f,0.17f,0.19f)
-        box(0f,0.025f,0f,90f,0.08f,7f,0.16f,0.17f,0.19f)
-        // Road lane markings
-        for (i in -40..40 step 5) {
-            box(0f,0.04f,i.toFloat(),0.13f,0.025f,2.2f,0.86f,0.78f,0.55f)
-            box(i.toFloat(),0.04f,0f,2.2f,0.025f,0.13f,0.86f,0.78f,0.55f)
-        }
-        // City blocks: low-poly buildings with contrasting roofs
-        val palette = arrayOf(
-            floatArrayOf(0.82f,0.72f,0.57f), floatArrayOf(0.72f,0.77f,0.79f),
-            floatArrayOf(0.80f,0.57f,0.39f), floatArrayOf(0.63f,0.69f,0.57f),
-            floatArrayOf(0.79f,0.78f,0.70f)
-        )
-        for (gx in -3..3) for (gz in -3..3) {
-            if (abs(gx)<=1 && abs(gz)<=1) continue
-            val x = gx*11f + if(gz%2==0) 1.2f else -1.2f
-            val z = gz*11f + if(gx%2==0) 1.2f else -1.2f
-            val h = 2.5f + ((abs(gx*13+gz*7)%5)*0.9f)
-            val c = palette[(abs(gx*3+gz*5))%palette.size]
-            box(x,h/2f,z,6.4f,h,6.4f,c[0],c[1],c[2])
-            box(x,h+0.08f,z,6.55f,0.16f,6.55f,0.22f,0.25f,0.29f)
-            // front windows
-            for (w in -1..1) for (f in 0 until (h/1.2f).toInt().coerceAtMost(4)) {
-                box(x+w*1.55f,0.9f+f*1.1f,z-3.24f,0.78f,0.58f,0.045f,0.20f,0.48f,0.62f)
-            }
-        }
-        // Trees and street furniture
-        for (i in -4..4) {
-            val t = i*8f+3f
-            tree(-6.2f,t); tree(6.2f,t); tree(t,-6.2f); tree(t,6.2f)
-        }
-        // A parked car close to the crossing
-        car(3.1f,0f,3.0f,0.1f)
-        car(-3.1f,0f,-5.2f,1.57f)
-        if (driving) {
-            car(px,0f,pz,yaw)
-        } else {
-            // Player avatar: dark trousers, gold jacket, head
-            box(px,0.62f,pz,0.62f,1.15f,0.42f,0.12f,0.16f,0.22f, yaw)
-            box(px,1.45f,pz,0.72f,0.58f,0.48f,0.78f,0.57f,0.27f,yaw)
-            box(px,1.93f,pz,0.39f,0.39f,0.39f,0.63f,0.42f,0.29f)
-        }
-        // Small gold RIZQEN plaza marker
-        box(0f,0.18f,0f,1.15f,0.22f,1.15f,0.78f,0.58f,0.27f)
-    }
-    private fun tree(x:Float,z:Float) {
-        box(x,0.85f,z,0.24f,1.7f,0.24f,0.35f,0.22f,0.12f)
-        box(x,2.05f,z,1.35f,1.5f,1.35f,0.12f,0.38f,0.22f)
-        box(x,2.65f,z,0.9f,0.95f,0.9f,0.16f,0.48f,0.25f)
-    }
-    private fun car(x:Float,y:Float,z:Float,rot:Float) {
-        box(x,0.48f,z,1.55f,0.72f,2.8f,0.12f,0.16f,0.20f,rot)
-        box(x,0.94f,z-0.1f,1.25f,0.55f,1.35f,0.16f,0.42f,0.55f,rot)
-        for (sx in listOf(-0.78f,0.78f)) for (sz in listOf(-0.85f,0.85f))
-            box(x+sx,0.26f,z+sz,0.22f,0.46f,0.42f,0.055f,0.06f,0.07f,rot)
-    }
-    private fun box(x:Float,y:Float,z:Float,sx:Float,sy:Float,sz:Float,r:Float,g:Float,b:Float,rot:Float=0f) {
-        Matrix.setIdentityM(model,0)
-        Matrix.translateM(model,0,x,y,z)
-        Matrix.rotateM(model,0,Math.toDegrees(rot.toDouble()).toFloat(),0f,1f,0f)
-        Matrix.scaleM(model,0,sx,sy,sz)
-        Matrix.multiplyMM(mvp,0,vp,0,model,0)
-        GLES20.glUniformMatrix4fv(mvpHandle,1,false,mvp,0)
-        GLES20.glUniform4f(colorHandle,r,g,b,1f)
-        cube.position(0); GLES20.glEnableVertexAttribArray(posHandle)
-        GLES20.glVertexAttribPointer(posHandle,3,GLES20.GL_FLOAT,false,12,cube)
-        GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,36)
-    }
-}
-
-private class TouchHud(activity: Activity, private val surface: CitySurface) : View(activity) {
-    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    private var cx=0f; private var cy=0f; private var knobX=0f; private var knobY=0f
-    private var joystick=false
-    private var driving=false
-    private val density=resources.displayMetrics.density
-    override fun onDraw(c: Canvas) {
-        super.onDraw(c)
-        val w=width.toFloat(); val h=height.toFloat()
-        p.color=Color.argb(205,12,17,24); p.textSize=18*density; p.typeface=Typeface.create("sans-serif",Typeface.BOLD)
-        c.drawRoundRect(18*density,14*density,220*density,54*density,14*density,14*density,p)
-        p.color=Color.rgb(224,190,132); c.drawText("RIZQEN CITY",32*density,40*density,p)
-        p.color=Color.WHITE; p.textSize=11*density; p.typeface=Typeface.create("sans-serif",Typeface.NORMAL)
-        c.drawText("FIRST PLAYABLE  •  FREE ROAM",235*density,38*density,p)
-        // joystick base
-        cx=88*density; cy=h-88*density
-        p.color=Color.argb(90,255,255,255); c.drawCircle(cx,cy,57*density,p)
-        p.color=Color.argb(150,224,190,132); c.drawCircle(if(joystick)knobX else cx,if(joystick)knobY else cy,25*density,p)
-        // drive toggle
-        val bw=150*density; val bh=54*density
-        p.color=Color.argb(220,12,17,24); c.drawRoundRect(w-bw-22*density,h-bh-22*density,w-22*density,h-22*density,16*density,16*density,p)
-        p.color=Color.rgb(224,190,132); p.textSize=15*density; p.typeface=Typeface.create("sans-serif",Typeface.BOLD)
-        val label=if(driving)"EXIT CAR" else "ENTER CAR"
-        c.drawText(label,w-bw-2*density,h-52*density,p)
-        p.color=Color.argb(185,12,17,24); c.drawRoundRect(w-168*density,20*density,w-20*density,62*density,12*density,12*density,p)
-        p.color=Color.WHITE; p.textSize=11*density; c.drawText("MOVE  •  EXPLORE  •  DRIVE",w-156*density,46*density,p)
-    }
-    override fun onTouchEvent(e: MotionEvent): Boolean {
-        val x=e.x; val y=e.y; val w=width.toFloat(); val h=height.toFloat()
-        val pad=57*density
-        when(e.actionMasked) {
-            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
-                if(x < w*0.43f && y > h*0.45f) {
-                    joystick=true; knobX=x.coerceIn(cx-pad,cx+pad); knobY=y.coerceIn(cy-pad,cy+pad)
-                    surface.game.joyX=((knobX-cx)/pad).coerceIn(-1f,1f)
-                    surface.game.joyY=((knobY-cy)/pad).coerceIn(-1f,1f)
-                }
-                invalidate(); return true
-            }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                if(joystick) { joystick=false; surface.game.joyX=0f; surface.game.joyY=0f }
-                if(e.actionMasked==MotionEvent.ACTION_UP && x>w-190*density && y>h-110*density) {
-                    driving=!driving; surface.game.driving=driving
-                }
-                invalidate(); return true
-            }
-        }
-        return true
-    }
+private class PartyView(ctx:Context):View(ctx) {
+ private val p=Paint(3); private val prefs=ctx.getSharedPreferences("party",0)
+ private val gold=Color.rgb(245,194,112); private val ink=Color.rgb(17,21,34); private val cream=Color.rgb(249,247,239)
+ private val colors=intArrayOf(Color.rgb(255,91,110),Color.rgb(255,190,70),Color.rgb(73,190,145),Color.rgb(83,151,255))
+ private val names=arrayOf("CORAL","SUN","MINT","SKY")
+ private val titles=arrayOf("OBSTACLE RUSH","SPEED TAP","COLOR SNAP","MEMORY MATCH","QUICK MATH")
+ private val subs=arrayOf("Jump over the chaos","Tap the target fast","Pick the named colour","Find matching pairs","Solve before time runs out")
+ private var screen=0; private var mode=0; private var score=0; private var best=prefs.getInt("best",0); private var elapsed=0f; private var last=System.nanoTime(); private var round=0
+ private var playerY=0f; private var velocity=0f; private val obstacles=mutableListOf<Float>()
+ private var tx=0f; private var ty=0f; private var prompt=0; private var order=intArrayOf(0,1,2,3)
+ private val pairs=intArrayOf(0,1,2,3,0,1,2,3).toList().shuffled().toIntArray()
+ private val chosen=mutableListOf<Int>(); private val found=mutableSetOf<Int>(); private var revealUntil=0L
+ private var a=4; private var b=5; private var answers=intArrayOf(9,7,8,10)
+ override fun onDraw(c:Canvas) {
+  super.onDraw(c); val now=System.nanoTime(); val dt=((now-last)/1e9f).coerceIn(0f,.04f); last=now
+  if(screen==1) update(dt)
+  c.drawColor(ink); p.shader=LinearGradient(0f,0f,width.toFloat(),height.toFloat(),Color.rgb(34,43,67),ink,Shader.TileMode.CLAMP); c.drawRect(0f,0f,width.toFloat(),height.toFloat(),p); p.shader=null
+  p.color=Color.argb(20,255,255,255); for(i in 0..12)c.drawCircle((i*103f+35)%width,(i*157f+28)%height,2.5f,p)
+  when(screen){0->menu(c);1->game(c);else->result(c)}; postInvalidateOnAnimation()
+ }
+ private fun t(c:Canvas,s:String,x:Float,y:Float,z:Float,col:Int=cream,b:Boolean=false,center:Boolean=false) { p.color=col;p.textSize=z;p.typeface=Typeface.create("sans-serif",if(b)1 else 0);p.textAlign=if(center)Paint.Align.CENTER else Paint.Align.LEFT;c.drawText(s,x,y,p);p.textAlign=Paint.Align.LEFT }
+ private fun box(c:Canvas,r:RectF,col:Int,rad:Float=18f){p.color=col;c.drawRoundRect(r,rad,rad,p)}
+ private fun menu(c:Canvas) {
+  val w=width.toFloat();val s=w/420f; t(c,"RIZQEN",26*s,48*s,16*s,gold,true);t(c,"PARTY",26*s,110*s,58*s,cream,true);t(c,"FIVE QUICK GAMES. ONE BIG PARTY.",28*s,140*s,11*s,Color.LTGRAY,true);t(c,"BEST  $best",w-26*s,47*s,11*s,gold,true)
+  val l=20*s;val gap=12*s;val cw=(w-2*l-gap)/2;val ch=103*s;val top=165*s
+  for(i in 0..4){val x=l+(i%2)*(cw+gap);val y=top+(i/2)*(ch+gap);box(c,RectF(x,y,x+cw,y+ch),Color.rgb(37,46,68));p.color=colors[i%4];c.drawCircle(x+31*s,y+31*s,18*s,p);t(c, arrayOf("RUN","TAP","COL","MEM","MATH")[i],x+31*s,y+35*s,8*s,Color.WHITE,true,true);t(c,titles[i],x+13*s,y+69*s,12*s,cream,true);t(c,subs[i],x+13*s,y+88*s,9*s,Color.LTGRAY)}
+  val y=top+3*(ch+gap)+1*s;box(c,RectF(l,y,w-l,y+44*s),gold,14*s);t(c,"TAP A GAME TO PLAY",w/2,y+28*s,13*s,ink,true,true);t(c,"OFFLINE  •  FREE TO PLAY  •  RIZQEN",w/2,height-16*s,9*s,Color.GRAY,true,true)
+ }
+ private fun start(m:Int){mode=m;score=0;round=0;elapsed=0f;playerY=0f;velocity=0f;obstacles.clear();chosen.clear();found.clear();if(m==1)target();if(m==2)colorRound();if(m==3)revealUntil=System.currentTimeMillis()+1800;if(m==4)mathRound();screen=1}
+ private fun update(dt:Float){
+  elapsed+=dt
+  when(mode){
+   0->{if(Random.nextFloat()<dt*1.4f)obstacles.add(width+25f);for(i in obstacles.indices.reversed()){val n=obstacles[i]-dt*(235f+elapsed*3f);if(n< -35)obstacles.removeAt(i)else obstacles[i]=n};if(playerY>0||velocity>0){velocity-=1250*dt;playerY=(playerY+velocity*dt).coerceAtLeast(0f);if(playerY==0f)velocity=0f};if(obstacles.any{it in (width*.22f-28)..(width*.22f+28)}&&playerY<35)finish();if(elapsed>=60)finish()}
+   1->if(elapsed>=15)finish();2->if(elapsed>=35)finish();3->if(elapsed>=60)finish();4->if(elapsed>=35)finish()
+  }
+ }
+ private fun game(c:Canvas){
+  val w=width.toFloat();val h=height.toFloat();val s=w/420f;t(c,"‹ MENU",20*s,36*s,13*s,gold,true);t(c,titles[mode],w/2,40*s,15*s,cream,true,true);t(c,"$score PTS",w-20*s,36*s,12*s,gold,true)
+  val duration=when(mode){0->60f;1->15f;2->35f;3->60f;else->35f};box(c,RectF(20*s,51*s,w-20*s,57*s),Color.rgb(59,67,88),3*s);p.color=gold;c.drawRoundRect(20*s,51*s,20*s+(w-40*s)*(1-elapsed/duration).coerceIn(0f,1f),57*s,3*s,3*s,p);t(c,"TIME  "+(duration-elapsed).toInt().coerceAtLeast(0),20*s,77*s,10*s,Color.LTGRAY,true)
+  when(mode){
+   0->{val g=h*.74f;p.color=Color.rgb(48,61,81);c.drawRect(0f,g,w,h,p);p.color=gold;c.drawRect(0f,g,w,g+3*s,p);obstacles.forEach{box(c,RectF(it-14*s,g-35*s,it+14*s,g),colors[0],7*s)};p.color=colors[3];c.drawCircle(w*.22f,g-22*s-playerY,21*s,p);t(c,"TAP ANYWHERE TO JUMP",w/2,h*.39f,14*s,cream,true,true);t(c,"Avoid the blocks and last 60 seconds",w/2,h*.43f,10*s,Color.LTGRAY,false,true)}
+   1->{t(c,"TAP THE TARGET!",w/2,h*.26f,18*s,cream,true,true);p.color=colors[1];c.drawCircle(tx,ty,42*s,p);p.color=Color.WHITE;c.drawCircle(tx-11*s,ty-12*s,9*s,p);t(c,"HITS  $score",w/2,h*.83f,15*s,gold,true,true)}
+   2->{t(c,"FIND THIS COLOUR",w/2,h*.25f,13*s,Color.LTGRAY,true,true);t(c,names[prompt],w/2,h*.35f,30*s,cream,true,true);val bw=(w-66*s)/2;val bh=70*s;for(i in 0..3){val x=22*s+(i%2)*(bw+22*s);val y=h*.45f+(i/2)*(bh+14*s);box(c,RectF(x,y,x+bw,y+bh),colors[order[i]])};t(c,"ROUND  "+(round+1)+" / 10",w/2,h*.85f,11*s,gold,true,true)}
+   3->{t(c,"REMEMBER THE PAIRS",w/2,h*.22f,13*s,Color.LTGRAY,true,true);val size=min((w-64*s)/4,h*.12f);val gap=7*s;for(i in 0..15){val x=(w-4*size-3*gap)/2+(i%4)*(size+gap);val y=h*.30f+(i/4)*(size+gap);val show=System.currentTimeMillis()<revealUntil||i in chosen||i in found;box(c,RectF(x,y,x+size,y+size),if(show)colors[pairs[i%8]] else Color.rgb(55,68,95),10*s);t(c,if(show)listOf("★","●","◆","♥")[pairs[i%8]] else "?",x+size/2,y+size*.67f,size*.43f,Color.WHITE,true,true)};t(c,"PAIRS  "+(found.size/2)+" / 8",w/2,h*.87f,12*s,gold,true,true)}
+   4->{t(c,"SOLVE IT QUICK!",w/2,h*.25f,13*s,Color.LTGRAY,true,true);t(c,"$a + $b = ?",w/2,h*.39f,34*s,cream,true,true);val bw=(w-66*s)/2;val bh=62*s;for(i in 0..3){val x=22*s+(i%2)*(bw+22*s);val y=h*.51f+(i/2)*(bh+14*s);box(c,RectF(x,y,x+bw,y+bh),colors[i],15*s);t(c,answers[i].toString(),x+bw/2,y+bh*.65f,21*s,Color.WHITE,true,true)};t(c,"ROUND  "+(round+1)+" / 10",w/2,h*.87f,12*s,gold,true,true)}
+  };t(c,"TAP BACK TO RETURN",w/2,h-18*s,9*s,Color.GRAY,true,true)
+ }
+ private fun result(c:Canvas){val w=width.toFloat();val h=height.toFloat();val s=w/420f;t(c,"RIZQEN PARTY",w/2,h*.22f,15*s,gold,true,true);t(c,if(score>0)"NICE PLAY!" else "GOOD TRY!",w/2,h*.39f,32*s,cream,true,true);t(c,score.toString(),w/2,h*.53f,58*s,gold,true,true);t(c,"YOUR SCORE",w/2,h*.59f,11*s,Color.LTGRAY,true,true);t(c,"BEST  $best",w/2,h*.67f,14*s,cream,true,true);box(c,RectF(32*s,h*.75f,w-32*s,h*.75f+52*s),gold,15*s);t(c,"PLAY AGAIN",w/2,h*.75f+33*s,14*s,ink,true,true);box(c,RectF(32*s,h*.75f+63*s,w-32*s,h*.75f+111*s),Color.rgb(45,54,77),15*s);t(c,"BACK TO PARTY",w/2,h*.75f+94*s,13*s,cream,true,true)}
+ private fun target(){tx=width*(.18f+Random.nextFloat()*.64f);ty=height*(.34f+Random.nextFloat()*.42f)}
+ private fun colorRound(){prompt=Random.nextInt(4);order=intArrayOf(0,1,2,3).also{it.shuffle()}}
+ private fun mathRound(){a=Random.nextInt(2,10);b=Random.nextInt(1,10);val v=a+b;answers=intArrayOf(v,v+2,v-1,v+3).also{it.shuffle()}}
+ private fun finish(){screen=2;if(score>best){best=score;prefs.edit().putInt("best",best).apply()}}
+ override fun onTouchEvent(e:MotionEvent):Boolean{
+  if(e.action!=MotionEvent.ACTION_UP)return true
+  val x=e.x;val y=e.y;val w=width.toFloat();val h=height.toFloat();val s=w/420f
+  if(screen==0){val l=20*s;val gap=12*s;val cw=(w-2*l-gap)/2;val ch=103*s;val top=165*s;for(i in 0..4){val xx=l+(i%2)*(cw+gap);val yy=top+(i/2)*(ch+gap);if(RectF(xx,yy,xx+cw,yy+ch).contains(x,y)){start(i);return true}}}
+  else if(screen==2){if(y in (h*.75f)..(h*.75f+55*s))start(mode)else if(y>h*.75f+58*s)screen=0}
+  else if(y<49*s&&x<100*s)screen=0
+  else when(mode){
+   0->if(playerY<=0)velocity=560*s
+   1->if(hypot(x-tx,y-ty)<58*s){score+=10;target()}else score=max(0,score-2)
+   2->{val bw=(w-66*s)/2;val bh=70*s;for(i in 0..3){val xx=22*s+(i%2)*(bw+22*s);val yy=h*.45f+(i/2)*(bh+14*s);if(RectF(xx,yy,xx+bw,yy+bh).contains(x,y)){if(order[i]==prompt)score+=10 else score=max(0,score-3);round++;if(round>=10)finish()else colorRound();break}}}
+   3->{if(System.currentTimeMillis()<revealUntil)return true;val size=min((w-64*s)/4,h*.12f);val gap=7*s;for(i in 0..15){val xx=(w-4*size-3*gap)/2+(i%4)*(size+gap);val yy=h*.30f+(i/4)*(size+gap);if(RectF(xx,yy,xx+size,yy+size).contains(x,y)&&i !in chosen&&i !in found){chosen.add(i);if(chosen.size==2){if(pairs[chosen[0]%8]==pairs[chosen[1]%8]){found.addAll(chosen);score+=20}else score=max(0,score-2);chosen.clear();if(found.size==16)finish()};break}}}
+   4->{val bw=(w-66*s)/2;val bh=62*s;for(i in 0..3){val xx=22*s+(i%2)*(bw+22*s);val yy=h*.51f+(i/2)*(bh+14*s);if(RectF(xx,yy,xx+bw,yy+bh).contains(x,y)){if(answers[i]==a+b)score+=10 else score=max(0,score-3);round++;if(round>=10)finish()else mathRound();break}}}
+  };invalidate();return true
+ }
 }

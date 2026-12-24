@@ -1,18 +1,18 @@
-# RIZQEN SCAN
+# RIZQEN CITY — First playable build
 
-An Android document scanner for capturing paper pages, correcting perspective, recognising printed text on-device, and combining multiple pages into an A4 PDF.
+A small, offline, low-poly 3D city exploration prototype for Android, built with native OpenGL ES 2.0.
 
-## First implementation
-- Camera capture and image import
-- OpenCV page-edge detection and perspective correction
-- Colour and grayscale scan modes
-- On-device OCR using ML Kit
-- Multi-page A4 PDF export and Android sharing
-- OCR text exported to a companion TXT file
-- GitHub Actions builds a debug APK on pushes to main and manual runs
+## First version
+- Real-time 3D perspective scene with a walkable city block
+- Third-person follow camera
+- Touch joystick movement
+- Enter/exit a drivable car
+- Procedurally drawn roads, buildings, trees, street lights and parked cars
+- Landscape layout; no account or internet connection required
 
-## Build artifact
-Open the repository's **Actions** tab, select the latest successful **Build RIZQEN SCAN APK** run, and download the **RIZQEN-SCAN-APK** artifact.
+## Build
+Pushes to `main` and manual Actions runs build a debug APK.
+Open **Actions → Build RIZQEN CITY APK → latest successful run → Artifacts** and download **RIZQEN-CITY-FIRST-PLAYABLE-APK**.
 
-## Current limitation
-The PDF pages are image-based in this first implementation. OCR text is saved separately as TXT; selectable/searchable text embedded inside the PDF is a follow-up enhancement. Edge detection works best with a visible page boundary, good lighting, and a contrasting background.
+## Prototype status
+This is the first playable foundation, not a finished open-world game. The city is intentionally compact and uses procedural low-poly geometry so it can run on entry-level Android devices. Missions, sound, traffic AI, larger map areas and saved progress are future upgrades.

@@ -76,7 +76,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (::packageManager.isInitializedCompat()) refreshApps()
+        refreshApps()
     }
 
     private fun refreshApps() {

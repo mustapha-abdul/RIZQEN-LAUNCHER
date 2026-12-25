@@ -3,8 +3,7 @@ package com.rizqen.city
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,11 +22,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val Blue = Color(0xFF268DB8)
+private val Blue = Color(0xFF35A9D1)
+private val DarkBlue = Color(0xFF197FA8)
 private val Ink = Color(0xFF172B3A)
-private val Muted = Color(0xFF718391)
-private val Sky = Color(0xFFE7F5FA)
-private val Back = Color(0xFFF5F8FA)
+private val Muted = Color(0xFF82919B)
+private val Pale = Color(0xFFEAF7FB)
+private val Bg = Color(0xFFF5F8FA)
 private val Line = Color(0xFFE8EEF1)
 
 class MainActivity : ComponentActivity() {
@@ -40,212 +40,237 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Page(val title: String) { Home("Home"), Discover("Discover"), Market("Market"), Inbox("Inbox"), Profile("Profile") }
+private enum class Tab { Home, Discover, Market, Inbox, Profile }
 
 @Composable
 private fun ConnectApp() {
-    var page by remember { mutableStateOf(Page.Home) }
+    var tab by remember { mutableStateOf(Tab.Home) }
     var query by remember { mutableStateOf("") }
-    var composer by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
-    val snack = remember { SnackbarHostState() }
-    LaunchedEffect(message) { message?.let { snack.showSnackbar(it); message = null } }
-    MaterialTheme(colorScheme = lightColorScheme(primary = Blue, background = Back, surface = Color.White, onSurface = Ink)) {
-        Scaffold(
-            containerColor = Back,
-            snackbarHost = { SnackbarHost(snack) },
-            topBar = {
-                Column(Modifier.background(Color.White)) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("RIZQEN", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
-                            Text("CONNECT", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-                        }
-                        Surface(color = Sky, shape = CircleShape, modifier = Modifier.size(42.dp).clickable { page = Page.Profile }) {
-                            Box(contentAlignment = Alignment.Center) { Text("R", color = Blue, fontWeight = FontWeight.Bold, fontSize = 18.sp) }
-                        }
-                        IconButton(onClick = { message = "Notifications will be connected in a later phase." }) { Icon(Icons.Default.NotificationsNone, "Notifications", tint = Ink) }
-                    }
-                    Row(Modifier.padding(start = 20.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Info, null, tint = Muted, modifier = Modifier.size(13.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("EARLY PREVIEW  •  SAMPLE CONTENT", color = Muted, fontSize = 10.sp, letterSpacing = 1.sp)
-                    }
-                    HorizontalDivider(color = Line)
-                }
-            },
+    var notice by remember { mutableStateOf<String?>(null) }
+    var composePost by remember { mutableStateOf(false) }
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(notice) { notice?.let { snackbar.showSnackbar(it); notice = null } }
+    MaterialTheme(colorScheme = lightColorScheme(primary = Blue, background = Bg, surface = Color.White, onSurface = Ink)) {
+        Scaffold(containerColor = Bg, snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
                 NavigationBar(containerColor = Color.White) {
-                    Page.values().forEach { p ->
-                        val icon = when(p) {
-                            Page.Home -> Icons.Default.Home
-                            Page.Discover -> Icons.Default.Explore
-                            Page.Market -> Icons.Default.Storefront
-                            Page.Inbox -> Icons.Default.ChatBubbleOutline
-                            Page.Profile -> Icons.Default.PersonOutline
+                    Tab.values().forEach { t ->
+                        val icon = when(t) {
+                            Tab.Home -> Icons.Default.Home
+                            Tab.Discover -> Icons.Default.Explore
+                            Tab.Market -> Icons.Default.Storefront
+                            Tab.Inbox -> Icons.Default.ChatBubbleOutline
+                            Tab.Profile -> Icons.Default.PersonOutline
                         }
-                        NavigationBarItem(selected = page == p, onClick = { page = p }, icon = { Icon(icon, p.title) }, label = { Text(p.title, fontSize = 10.sp) })
+                        NavigationBarItem(selected = tab == t, onClick = { tab = t }, icon = { Icon(icon, null) }, label = { Text(t.name, fontSize = 10.sp) })
                     }
                 }
             },
-            floatingActionButton = {
-                if (page == Page.Home) FloatingActionButton(onClick = { composer = true }, containerColor = Blue, contentColor = Color.White) { Icon(Icons.Default.Add, "Create update") }
-            }
+            floatingActionButton = { if(tab == Tab.Home) FloatingActionButton(onClick = { composePost = true }, containerColor = Blue) { Icon(Icons.Default.Add, "Create update", tint = Color.White) } }
         ) { padding ->
-            Box(Modifier.fillMaxSize().padding(padding)) {
-                when(page) {
-                    Page.Home -> HomePage(onDiscover = { page = Page.Discover }, onMessage = { message = it })
-                    Page.Discover -> BrowsePage("Discover businesses", "Search businesses, sectors and professionals", query, { query = it }, onMessage = { message = it })
-                    Page.Market -> BrowsePage("Marketplace", "Explore product and service categories", query, { query = it }, onMessage = { message = it }, market = true)
-                    Page.Inbox -> EmptyPage("Your business inbox", "Private and group messaging will be connected after the secure backend is ready.", Icons.Default.Forum)
-                    Page.Profile -> EmptyPage("Your RIZQEN profile", "Account registration, personal profiles and business pages are planned for the authentication phase.", Icons.Default.Person)
+            when(tab) {
+                Tab.Home -> Home(Modifier.padding(padding), onDiscover = { tab = Tab.Discover }, onNotice = { notice = it })
+                Tab.Discover -> Discover(Modifier.padding(padding), query, { query = it }, { notice = it })
+                Tab.Market -> Market(Modifier.padding(padding), query, { query = it }, { notice = it })
+                Tab.Inbox -> Empty(Modifier.padding(padding), "Your conversations", "Connect with business owners, suppliers and partners. Secure messaging will be added in a later phase.", Icons.Default.Forum)
+                Tab.Profile -> Empty(Modifier.padding(padding), "Your RIZQEN profile", "Create your personal profile or business page and introduce your products and services.", Icons.Default.Person)
+            }
+        }
+        if(composePost) {
+            var draft by remember { mutableStateOf("") }
+            AlertDialog(onDismissRequest = { composePost = false }, title = { Text("Share a business update") },
+                text = { Column { OutlinedTextField(value = draft, onValueChange = { draft = it }, placeholder = { Text("What is happening in your business?") }, minLines = 3); Text("Preview only — publishing is not connected yet.", color = Muted, fontSize = 11.sp) } },
+                confirmButton = { TextButton(onClick = { composePost = false; notice = "Preview only — nothing was published." }) { Text("Done") } },
+                dismissButton = { TextButton(onClick = { composePost = false }) { Text("Cancel") } })
+        }
+    }
+}
+
+@Composable
+private fun Header(onNotice: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(43.dp).clip(CircleShape).background(Pale), contentAlignment = Alignment.Center) { Text("R", color = DarkBlue, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold) }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text("RIZQEN CONNECT", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .5.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.LocationOn, null, tint = Blue, modifier = Modifier.size(13.dp)); Text("Nigeria • Connect nationwide", color = Muted, fontSize = 10.sp) }
+        }
+        IconButton(onClick = { onNotice("Notifications will be available when accounts are connected.") }) { BadgedBox(badge = { Badge(containerColor = Blue) }) { Icon(Icons.Default.NotificationsNone, "Notifications", tint = Ink) } }
+    }
+}
+
+@Composable
+private fun Home(modifier: Modifier, onDiscover: () -> Unit, onNotice: (String) -> Unit) {
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item { Header(onNotice) }
+        item {
+            Column(Modifier.padding(horizontal = 18.dp)) {
+                Text("Good morning", color = Muted, fontSize = 12.sp)
+                Text("Grow your business network.", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text("Discover businesses, people and opportunities across Nigeria.", color = Muted, fontSize = 12.sp)
+                Spacer(Modifier.height(13.dp))
+                Surface(onClick = onDiscover, color = Color.White, shape = RoundedCornerShape(15.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
+                    Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Search, null, tint = Muted); Spacer(Modifier.width(9.dp)); Text("Search here...", color = Muted, fontSize = 12.sp, modifier = Modifier.weight(1f)); Icon(Icons.Default.Tune, null, tint = Blue) }
                 }
             }
         }
-        if(composer) {
-            var draft by remember { mutableStateOf("") }
-            AlertDialog(onDismissRequest = { composer = false }, title = { Text("Create an update") },
-                text = { Column {
-                    Text("Compose a business update preview.", color = Muted, fontSize = 12.sp)
-                    Spacer(Modifier.height(10.dp))
-                    OutlinedTextField(value = draft, onValueChange = { draft = it }, placeholder = { Text("What would you like to share?") }, minLines = 3)
-                    Text("Publishing is disabled until accounts and the feed service are connected.", color = Muted, fontSize = 10.sp)
-                } },
-                confirmButton = { TextButton(onClick = { composer = false; message = "Preview only — nothing was published." }) { Text("Done") } },
-                dismissButton = { TextButton(onClick = { composer = false }) { Text("Cancel") } })
-        }
-    }
-}
-
-@Composable
-private fun HomePage(onDiscover: () -> Unit, onMessage: (String) -> Unit) {
-    LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
         item {
-            Text("Good morning", color = Muted, fontSize = 13.sp)
-            Text("Grow your business network.", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-        }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SummaryTile("Businesses", "Find partners", Icons.Default.Business, Modifier.weight(1f), onDiscover)
-                SummaryTile("Opportunities", "Explore ideas", Icons.Default.Handshake, Modifier.weight(1f), onDiscover)
+            Column {
+                Text("Explore categories", color = Ink, fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.padding(horizontal = 18.dp))
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(start = 18.dp, top = 9.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("All", "Agriculture", "Technology", "Fashion", "Real estate", "Manufacturing", "Retail").forEachIndexed { i, s ->
+                        Surface(onClick = onDiscover, color = if(i == 0) Blue else Color.White, shape = RoundedCornerShape(20.dp), border = if(i == 0) null else androidx.compose.foundation.BorderStroke(1.dp, Line)) {
+                            Text(s, color = if(i == 0) Color.White else Ink, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp))
+                        }
+                    }
+                }
             }
         }
-        item { Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Explore sectors", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            TextButton(onClick = onDiscover) { Text("See all") }
-        } }
+        item { Heading("Featured businesses", "See all", onDiscover) }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SectorPill("Agriculture", Icons.Default.Eco, onDiscover)
-                SectorPill("Technology", Icons.Default.Devices, onDiscover)
-                SectorPill("Fashion", Icons.Default.Checkroom, onDiscover)
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(start = 18.dp), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                Featured("Arewa Agro Hub", "Agriculture • Kano", "Farm produce & supply", "AH", Color(0xFFDDF3E8))
+                Featured("Luma Creative Studio", "Design • Abuja", "Branding & digital services", "LC", Color(0xFFE6EAFE))
+                Featured("Nexa Tech Works", "Technology • Lagos", "Business technology", "NT", Color(0xFFFFEBD9))
             }
         }
-        item {
-            Text("Network updates", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Text("Illustrative sample posts", color = Muted, fontSize = 11.sp)
-        }
+        item { Heading("Latest network updates", "View feed", onDiscover) }
         items(listOf(
-            Triple("Northfield Agro Hub", "Agriculture • Kano", "Connecting farms and food retailers with dependable local supply networks."),
-            Triple("Luma Creative Studio", "Design & technology • Abuja", "Helping growing Nigerian businesses build stronger digital experiences.")
-        )) { post ->
-            FeedCard(post.first, post.second, post.third, onMessage)
-        }
-        item { Footnote() }
+            Post("Northfield Agro Hub", "Agriculture • Kano", "Connecting farms and food retailers with dependable local supply networks.", "NA"),
+            Post("Luma Creative Studio", "Design • Abuja", "Helping growing Nigerian businesses build stronger digital experiences.", "LC"),
+            Post("Nexa Tech Works", "Technology • Lagos", "Open to partnerships with SMEs looking to improve their digital operations.", "NT")
+        )) { PostCard(it, onNotice) }
+        item { Note() }
     }
 }
 
 @Composable
-private fun SummaryTile(title: String, sub: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier, click: () -> Unit) {
-    Card(modifier.clickable { click() }, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
-        Column(Modifier.padding(15.dp)) {
-            Icon(icon, null, tint = Blue)
+private fun Heading(title: String, action: String, click: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        TextButton(onClick = click, contentPadding = PaddingValues(0.dp)) { Text(action, color = DarkBlue, fontSize = 11.sp) }
+    }
+}
+
+@Composable
+private fun Featured(name: String, meta: String, detail: String, initials: String, tint: Color) {
+    Card(Modifier.width(245.dp), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White), border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
+        Column(Modifier.padding(13.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(40.dp).clip(CircleShape).background(tint), contentAlignment = Alignment.Center) { Text(initials, color = DarkBlue, fontWeight = FontWeight.Bold) }
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) { Text(name, color = Ink, fontWeight = FontWeight.Bold, fontSize = 12.sp); Text(meta, color = Muted, fontSize = 10.sp) }
+                Icon(Icons.Default.Verified, null, tint = Blue, modifier = Modifier.size(17.dp))
+            }
             Spacer(Modifier.height(12.dp))
-            Text(title, color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Text(sub, color = Blue, fontSize = 11.sp)
+            Box(Modifier.fillMaxWidth().height(70.dp).clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(listOf(tint, Pale))), contentAlignment = Alignment.Center) { Icon(Icons.Default.Storefront, null, tint = DarkBlue.copy(alpha = .65f), modifier = Modifier.size(33.dp)) }
+            Spacer(Modifier.height(9.dp))
+            Text(detail, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+            Text("View business profile  ↗", color = DarkBlue, fontSize = 10.sp, modifier = Modifier.padding(top = 7.dp))
         }
     }
 }
 
-@Composable
-private fun SectorPill(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, click: () -> Unit) {
-    Surface(onClick = click, color = Color.White, shape = RoundedCornerShape(13.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
-        Row(Modifier.padding(horizontal = 10.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = Blue, modifier = Modifier.size(15.dp))
-            Spacer(Modifier.width(5.dp))
-            Text(label, color = Ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-        }
-    }
-}
+private data class Post(val name: String, val meta: String, val body: String, val initials: String)
 
 @Composable
-private fun FeedCard(name: String, category: String, body: String, onMessage: (String) -> Unit) {
+private fun PostCard(post: Post, onNotice: (String) -> Unit) {
     var liked by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf(false) }
-    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(20.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
-        Column(Modifier.padding(15.dp)) {
+    Card(Modifier.fillMaxWidth().padding(horizontal = 18.dp), shape = RoundedCornerShape(19.dp), colors = CardDefaults.cardColors(containerColor = Color.White), border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
+        Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(40.dp).clip(CircleShape).background(Sky), contentAlignment = Alignment.Center) { Text(name.take(1), color = Blue, fontWeight = FontWeight.Bold) }
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(name, color = Ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Text(category, color = Muted, fontSize = 10.sp)
-                }
-                Icon(Icons.Default.MoreHoriz, null, tint = Muted)
+                Box(Modifier.size(39.dp).clip(CircleShape).background(Pale), contentAlignment = Alignment.Center) { Text(post.initials, color = DarkBlue, fontWeight = FontWeight.Bold) }
+                Spacer(Modifier.width(9.dp))
+                Column(Modifier.weight(1f)) { Text(post.name, color = Ink, fontWeight = FontWeight.Bold, fontSize = 12.sp); Text(post.meta, color = Muted, fontSize = 10.sp) }
+                Icon(Icons.Default.Verified, null, tint = Blue, modifier = Modifier.size(16.dp))
+                IconButton(onClick = { saved = !saved; onNotice(if(saved) "Saved in this preview." else "Removed from preview saves.") }) { Icon(if(saved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder, null, tint = DarkBlue) }
             }
-            Spacer(Modifier.height(12.dp))
-            Text(body, color = Ink, fontSize = 13.sp, lineHeight = 19.sp)
-            Spacer(Modifier.height(12.dp))
-            Box(Modifier.fillMaxWidth().height(85.dp).clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(listOf(Sky, Color(0xFFD9EAF1)))), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.BusinessCenter, null, tint = Blue.copy(alpha = .55f), modifier = Modifier.size(34.dp))
-            }
+            Spacer(Modifier.height(9.dp))
+            Text(post.body, color = Ink, fontSize = 12.sp, lineHeight = 18.sp)
+            Spacer(Modifier.height(11.dp))
+            Box(Modifier.fillMaxWidth().height(82.dp).clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(listOf(Pale, Color(0xFFD8EDF5)))), contentAlignment = Alignment.Center) { Icon(Icons.Default.BusinessCenter, null, tint = DarkBlue.copy(alpha = .5f), modifier = Modifier.size(32.dp)) }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { liked = !liked }) { Icon(if(liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null, tint = if(liked) Color.Red else Muted); Text(if(liked) "Liked" else "Like") }
-                TextButton(onClick = { onMessage("Comments require the live feed backend.") }) { Icon(Icons.Default.ModeComment, null); Text("Comment") }
+                TextButton(onClick = { liked = !liked }) { Icon(if(liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null, tint = if(liked) Color.Red else Muted); Text(if(liked) "Liked" else "Like", color = Muted, fontSize = 11.sp) }
+                TextButton(onClick = { onNotice("Comments will be available when the feed service is connected.") }) { Icon(Icons.Default.ModeComment, null, tint = Muted); Text("Comment", color = Muted, fontSize = 11.sp) }
                 Spacer(Modifier.weight(1f))
-                IconButton(onClick = { saved = !saved; onMessage(if(saved) "Saved in this preview session." else "Removed from preview saves.") }) { Icon(if(saved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder, null, tint = Blue) }
+                Text("Connect", color = DarkBlue, fontSize = 10.sp)
             }
         }
     }
 }
 
 @Composable
-private fun BrowsePage(title: String, subtitle: String, query: String, onQuery: (String) -> Unit, onMessage: (String) -> Unit, market: Boolean = false) {
-    Column(Modifier.fillMaxSize().padding(18.dp)) {
-        Text(title, color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-        Text(subtitle, color = Muted, fontSize = 12.sp)
-        Spacer(Modifier.height(15.dp))
-        OutlinedTextField(value = query, onValueChange = onQuery, modifier = Modifier.fillMaxWidth(), placeholder = { Text("Search here...") }, leadingIcon = { Icon(Icons.Default.Search, null) }, singleLine = true, shape = RoundedCornerShape(15.dp))
-        Spacer(Modifier.height(14.dp))
-        val categories = if(market) listOf("Products", "Services", "Supplier directory", "Featured listings", "Wholesale", "Retail") else listOf("Agriculture", "Technology", "Fashion & textiles", "Real estate", "Manufacturing", "Food & hospitality", "Transportation", "Education", "Construction", "Retail & wholesale")
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(categories.filter { it.contains(query, true) }) { item ->
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White).clickable { onMessage("$item is a preview category. Live results are not connected.") }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Surface(color = Sky, shape = RoundedCornerShape(10.dp)) { Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) { Icon(if(market) Icons.Default.Storefront else Icons.Default.Business, null, tint = Blue) } }
-                    Spacer(Modifier.width(12.dp))
-                    Text(item, color = Ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    Icon(Icons.Default.ChevronRight, null, tint = Muted)
+private fun Discover(modifier: Modifier, query: String, onQuery: (String) -> Unit, onNotice: (String) -> Unit) {
+    val data = listOf("Arewa Agro Hub" to "Agriculture • Kano", "Luma Creative Studio" to "Design • Abuja", "Nexa Tech Works" to "Technology • Lagos", "GreenBasket Foods" to "Food supply • Kaduna", "BuildRight Ventures" to "Construction • Port Harcourt")
+    Column(modifier.fillMaxSize()) {
+        Column(Modifier.background(Color.White).padding(18.dp)) {
+            Text("Discover businesses", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text("Find trusted connections across Nigeria.", color = Muted, fontSize = 12.sp)
+            Spacer(Modifier.height(13.dp))
+            OutlinedTextField(value = query, onValueChange = onQuery, modifier = Modifier.fillMaxWidth(), placeholder = { Text("Search here...", fontSize = 12.sp) }, leadingIcon = { Icon(Icons.Default.Search, null) }, trailingIcon = { Icon(Icons.Default.MicNone, null, tint = Blue) }, singleLine = true, shape = RoundedCornerShape(15.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { onNotice("Advanced filters will be connected with live search.") }) { Icon(Icons.Default.FilterList, null); Text("Filters") }
+                Spacer(Modifier.weight(1f))
+                Text("Recently added  ⌄", color = Muted, fontSize = 11.sp)
+            }
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Businesses", "Suppliers", "Investors", "Services").forEachIndexed { i, s ->
+                    Surface(onClick = { onQuery("") }, color = if(i == 0) Blue else Pale, shape = RoundedCornerShape(20.dp)) { Text(s, color = if(i == 0) Color.White else DarkBlue, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) }
                 }
             }
-            item { Footnote() }
+        }
+        Text("Business results", color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.padding(18.dp))
+        LazyColumn(contentPadding = PaddingValues(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            items(data.filter { it.first.contains(query, true) || it.second.contains(query, true) }) { (name, meta) ->
+                Card(Modifier.fillMaxWidth().padding(horizontal = 18.dp).clickable { onNotice("$name is sample content; live profiles are not connected yet.") }, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White), border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
+                    Column(Modifier.padding(14.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(43.dp).clip(CircleShape).background(Pale), contentAlignment = Alignment.Center) { Text(name.take(2).uppercase(), color = DarkBlue, fontWeight = FontWeight.Bold) }
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) { Text(name, color = Ink, fontWeight = FontWeight.Bold, fontSize = 13.sp); Row(verticalAlignment = Alignment.CenterVertically) { Text(meta, color = Muted, fontSize = 10.sp); Icon(Icons.Default.Verified, null, tint = Blue, modifier = Modifier.size(13.dp)) } }
+                            Icon(Icons.Default.BookmarkBorder, null, tint = Muted)
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Pale).padding(11.dp), verticalAlignment = Alignment.CenterVertically) { Text("View business profile", color = DarkBlue, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); Icon(Icons.Default.ArrowForward, null, tint = DarkBlue) }
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun EmptyPage(title: String, detail: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
-    Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Box(Modifier.size(78.dp).clip(CircleShape).background(Sky), contentAlignment = Alignment.Center) { Icon(icon, null, tint = Blue, modifier = Modifier.size(36.dp)) }
-        Spacer(Modifier.height(18.dp))
-        Text(title, color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
-        Text(detail, color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
-        Spacer(Modifier.height(16.dp))
-        Text("This area is planned; it is not a working live service yet.", color = Muted, fontSize = 11.sp)
+private fun Market(modifier: Modifier, query: String, onQuery: (String) -> Unit, onNotice: (String) -> Unit) {
+    val categories = listOf("Products", "Services", "Supplier directory", "Wholesale & bulk", "Retail businesses", "Featured listings", "Business equipment", "Food & agriculture")
+    Column(modifier.fillMaxSize().padding(18.dp)) {
+        Text("Marketplace", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text("Explore products and services from businesses.", color = Muted, fontSize = 12.sp)
+        Spacer(Modifier.height(14.dp))
+        OutlinedTextField(value = query, onValueChange = onQuery, modifier = Modifier.fillMaxWidth(), placeholder = { Text("Search products or services...") }, leadingIcon = { Icon(Icons.Default.Search, null) }, singleLine = true, shape = RoundedCornerShape(15.dp))
+        Spacer(Modifier.height(14.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(categories.filter { it.contains(query, true) }) { c ->
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Color.White).clickable { onNotice("$c will be available when marketplace services are connected.") }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(color = Pale, shape = RoundedCornerShape(11.dp)) { Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) { Icon(Icons.Default.Storefront, null, tint = DarkBlue) } }
+                    Spacer(Modifier.width(12.dp)); Text(c, color = Ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); Icon(Icons.Default.ChevronRight, null, tint = Muted)
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun Footnote() {
-    Text("RIZQEN CONNECT • Interface foundation only. Sample content; live accounts, messaging, marketplace data and backend services are not connected.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp, modifier = Modifier.padding(vertical = 12.dp))
+private fun Empty(modifier: Modifier, title: String, detail: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    Column(modifier.fillMaxSize().padding(25.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Box(Modifier.size(78.dp).clip(CircleShape).background(Pale), contentAlignment = Alignment.Center) { Icon(icon, null, tint = DarkBlue, modifier = Modifier.size(36.dp)) }
+        Spacer(Modifier.height(18.dp)); Text(title, color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp)); Text(detail, color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+        Spacer(Modifier.height(14.dp)); Text("Interface preview — live services are not connected yet.", color = Muted, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun Note() {
+    Text("RIZQEN CONNECT • Visual interface preview. Business names and posts are illustrative. Accounts, live search, messaging and marketplace services are not connected yet.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp))
 }

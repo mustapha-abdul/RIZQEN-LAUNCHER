@@ -1,12 +1,15 @@
-# RIZQEN PARTY
+# RIZQEN DRIFT
 
-Offline Android mini-game collection:
-- Obstacle Rush: tap to jump over incoming blocks.
-- Speed Tap: hit the moving target for points.
-- Color Snap: choose the named colour.
-- Memory Match: remember and match eight pairs.
-- Quick Math: solve ten addition questions.
+An original mobile drifting game prototype by RIZQEN.
 
-Build with JDK 17 and Gradle: `gradle assembleDebug`.
-APK: `app/build/outputs/apk/debug/app-debug.apk`.
-GitHub Actions uploads successful builds as `RIZQEN-PARTY-FIRST-PLAYABLE-APK`.
+## First playable build
+- Landscape Android game
+- Top-down practice circuit
+- Touch steering, throttle, brake and handbrake
+- Speed-sensitive drift scoring and saved best score
+- 90-second sessions
+
+This is an original 2D prototype, not a full 3D simulator. The uploaded E30 Drift and Modified Simulator is used only as gameplay inspiration; no proprietary game code or assets are included.
+
+## Build
+GitHub Actions builds a debug APK on every push to `main`. Download it from the Actions run's Artifacts section.

@@ -1,80 +1,159 @@
 package com.rizqen.city
+
 import android.app.Activity
 import android.os.Bundle
-import android.content.Context
 import android.graphics.*
 import android.view.MotionEvent
 import android.view.View
+import android.content.Context
 import kotlin.math.*
 import kotlin.random.Random
 
-class MainActivity: Activity() {
- override fun onCreate(savedInstanceState:Bundle?) { super.onCreate(savedInstanceState); window.decorView.systemUiVisibility=View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY; setContentView(PartyView(this)) }
+class MainActivity : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        setContentView(DriftView(this))
+    }
 }
-private class PartyView(ctx:Context):View(ctx) {
- private val p=Paint(3); private val prefs=ctx.getSharedPreferences("party",0)
- private val gold=Color.rgb(245,194,112); private val ink=Color.rgb(17,21,34); private val cream=Color.rgb(249,247,239)
- private val colors=intArrayOf(Color.rgb(255,91,110),Color.rgb(255,190,70),Color.rgb(73,190,145),Color.rgb(83,151,255))
- private val names=arrayOf("CORAL","SUN","MINT","SKY")
- private val titles=arrayOf("OBSTACLE RUSH","SPEED TAP","COLOR SNAP","MEMORY MATCH","QUICK MATH")
- private val subs=arrayOf("Jump over the chaos","Tap the target fast","Pick the named colour","Find matching pairs","Solve before time runs out")
- private var screen=0; private var mode=0; private var score=0; private var best=prefs.getInt("best",0); private var elapsed=0f; private var last=System.nanoTime(); private var round=0
- private var playerY=0f; private var velocity=0f; private val obstacles=mutableListOf<Float>()
- private var tx=0f; private var ty=0f; private var prompt=0; private var order=intArrayOf(0,1,2,3)
- private val pairs=(0..7).flatMap { listOf(it,it) }.shuffled().toIntArray()
- private val chosen=mutableListOf<Int>(); private val found=mutableSetOf<Int>(); private var revealUntil=0L
- private var a=4; private var b=5; private var answers=intArrayOf(9,7,8,10)
- override fun onDraw(c:Canvas) {
-  super.onDraw(c); val now=System.nanoTime(); val dt=((now-last)/1e9f).coerceIn(0f,.04f); last=now
-  if(screen==1) update(dt)
-  c.drawColor(ink); p.shader=LinearGradient(0f,0f,width.toFloat(),height.toFloat(),Color.rgb(34,43,67),ink,Shader.TileMode.CLAMP); c.drawRect(0f,0f,width.toFloat(),height.toFloat(),p); p.shader=null
-  p.color=Color.argb(20,255,255,255); for(i in 0..12)c.drawCircle((i*103f+35)%width,(i*157f+28)%height,2.5f,p)
-  when(screen){0->menu(c);1->game(c);else->result(c)}; postInvalidateOnAnimation()
- }
- private fun t(c:Canvas,s:String,x:Float,y:Float,z:Float,col:Int=cream,b:Boolean=false,center:Boolean=false) { p.color=col;p.textSize=z;p.typeface=Typeface.create("sans-serif",if(b)1 else 0);p.textAlign=if(center)Paint.Align.CENTER else Paint.Align.LEFT;c.drawText(s,x,y,p);p.textAlign=Paint.Align.LEFT }
- private fun box(c:Canvas,r:RectF,col:Int,rad:Float=18f){p.color=col;c.drawRoundRect(r,rad,rad,p)}
- private fun menu(c:Canvas) {
-  val w=width.toFloat();val s=w/420f; t(c,"RIZQEN",26*s,48*s,16*s,gold,true);t(c,"PARTY",26*s,110*s,58*s,cream,true);t(c,"FIVE QUICK GAMES. ONE BIG PARTY.",28*s,140*s,11*s,Color.LTGRAY,true);t(c,"BEST  $best",w-26*s,47*s,11*s,gold,true)
-  val l=20*s;val gap=12*s;val cw=(w-2*l-gap)/2;val ch=103*s;val top=165*s
-  for(i in 0..4){val x=l+(i%2)*(cw+gap);val y=top+(i/2)*(ch+gap);box(c,RectF(x,y,x+cw,y+ch),Color.rgb(37,46,68));p.color=colors[i%4];c.drawCircle(x+31*s,y+31*s,18*s,p);t(c, arrayOf("RUN","TAP","COL","MEM","MATH")[i],x+31*s,y+35*s,8*s,Color.WHITE,true,true);t(c,titles[i],x+13*s,y+69*s,12*s,cream,true);t(c,subs[i],x+13*s,y+88*s,9*s,Color.LTGRAY)}
-  val y=top+3*(ch+gap)+1*s;box(c,RectF(l,y,w-l,y+44*s),gold,14*s);t(c,"TAP A GAME TO PLAY",w/2,y+28*s,13*s,ink,true,true);t(c,"OFFLINE  •  FREE TO PLAY  •  RIZQEN",w/2,height-16*s,9*s,Color.GRAY,true,true)
- }
- private fun start(m:Int){mode=m;score=0;round=0;elapsed=0f;playerY=0f;velocity=0f;obstacles.clear();chosen.clear();found.clear();if(m==1)target();if(m==2)colorRound();if(m==3)revealUntil=System.currentTimeMillis()+1800;if(m==4)mathRound();screen=1}
- private fun update(dt:Float){
-  elapsed+=dt
-  when(mode){
-   0->{if(Random.nextFloat()<dt*1.4f)obstacles.add(width+25f);for(i in obstacles.indices.reversed()){val n=obstacles[i]-dt*(235f+elapsed*3f);if(n< -35)obstacles.removeAt(i)else obstacles[i]=n};if(playerY>0||velocity>0){velocity-=1250*dt;playerY=(playerY+velocity*dt).coerceAtLeast(0f);if(playerY==0f)velocity=0f};if(obstacles.any{it in (width*.22f-28)..(width*.22f+28)}&&playerY<35)finish();if(elapsed>=60)finish()}
-   1->if(elapsed>=15)finish();2->if(elapsed>=35)finish();3->if(elapsed>=60)finish();4->if(elapsed>=35)finish()
-  }
- }
- private fun game(c:Canvas){
-  val w=width.toFloat();val h=height.toFloat();val s=w/420f;t(c,"‹ MENU",20*s,36*s,13*s,gold,true);t(c,titles[mode],w/2,40*s,15*s,cream,true,true);t(c,"$score PTS",w-20*s,36*s,12*s,gold,true)
-  val duration=when(mode){0->60f;1->15f;2->35f;3->60f;else->35f};box(c,RectF(20*s,51*s,w-20*s,57*s),Color.rgb(59,67,88),3*s);p.color=gold;c.drawRoundRect(20*s,51*s,20*s+(w-40*s)*(1-elapsed/duration).coerceIn(0f,1f),57*s,3*s,3*s,p);t(c,"TIME  "+(duration-elapsed).toInt().coerceAtLeast(0),20*s,77*s,10*s,Color.LTGRAY,true)
-  when(mode){
-   0->{val g=h*.74f;p.color=Color.rgb(48,61,81);c.drawRect(0f,g,w,h,p);p.color=gold;c.drawRect(0f,g,w,g+3*s,p);obstacles.forEach{box(c,RectF(it-14*s,g-35*s,it+14*s,g),colors[0],7*s)};p.color=colors[3];c.drawCircle(w*.22f,g-22*s-playerY,21*s,p);t(c,"TAP ANYWHERE TO JUMP",w/2,h*.39f,14*s,cream,true,true);t(c,"Avoid the blocks and last 60 seconds",w/2,h*.43f,10*s,Color.LTGRAY,false,true)}
-   1->{t(c,"TAP THE TARGET!",w/2,h*.26f,18*s,cream,true,true);p.color=colors[1];c.drawCircle(tx,ty,42*s,p);p.color=Color.WHITE;c.drawCircle(tx-11*s,ty-12*s,9*s,p);t(c,"HITS  $score",w/2,h*.83f,15*s,gold,true,true)}
-   2->{t(c,"FIND THIS COLOUR",w/2,h*.25f,13*s,Color.LTGRAY,true,true);t(c,names[prompt],w/2,h*.35f,30*s,cream,true,true);val bw=(w-66*s)/2;val bh=70*s;for(i in 0..3){val x=22*s+(i%2)*(bw+22*s);val y=h*.45f+(i/2)*(bh+14*s);box(c,RectF(x,y,x+bw,y+bh),colors[order[i]])};t(c,"ROUND  "+(round+1)+" / 10",w/2,h*.85f,11*s,gold,true,true)}
-   3->{t(c,"REMEMBER THE PAIRS",w/2,h*.22f,13*s,Color.LTGRAY,true,true);val size=min((w-64*s)/4,h*.12f);val gap=7*s;for(i in 0..15){val x=(w-4*size-3*gap)/2+(i%4)*(size+gap);val y=h*.30f+(i/4)*(size+gap);val show=System.currentTimeMillis()<revealUntil||i in chosen||i in found;box(c,RectF(x,y,x+size,y+size),if(show)colors[pairs[i]] else Color.rgb(55,68,95),10*s);t(c,if(show)listOf("★","●","◆","♥")[pairs[i]%4] else "?",x+size/2,y+size*.67f,size*.43f,Color.WHITE,true,true)};t(c,"PAIRS  "+(found.size/2)+" / 8",w/2,h*.87f,12*s,gold,true,true)}
-   4->{t(c,"SOLVE IT QUICK!",w/2,h*.25f,13*s,Color.LTGRAY,true,true);t(c,"$a + $b = ?",w/2,h*.39f,34*s,cream,true,true);val bw=(w-66*s)/2;val bh=62*s;for(i in 0..3){val x=22*s+(i%2)*(bw+22*s);val y=h*.51f+(i/2)*(bh+14*s);box(c,RectF(x,y,x+bw,y+bh),colors[i],15*s);t(c,answers[i].toString(),x+bw/2,y+bh*.65f,21*s,Color.WHITE,true,true)};t(c,"ROUND  "+(round+1)+" / 10",w/2,h*.87f,12*s,gold,true,true)}
-  };t(c,"TAP BACK TO RETURN",w/2,h-18*s,9*s,Color.GRAY,true,true)
- }
- private fun result(c:Canvas){val w=width.toFloat();val h=height.toFloat();val s=w/420f;t(c,"RIZQEN PARTY",w/2,h*.22f,15*s,gold,true,true);t(c,if(score>0)"NICE PLAY!" else "GOOD TRY!",w/2,h*.39f,32*s,cream,true,true);t(c,score.toString(),w/2,h*.53f,58*s,gold,true,true);t(c,"YOUR SCORE",w/2,h*.59f,11*s,Color.LTGRAY,true,true);t(c,"BEST  $best",w/2,h*.67f,14*s,cream,true,true);box(c,RectF(32*s,h*.75f,w-32*s,h*.75f+52*s),gold,15*s);t(c,"PLAY AGAIN",w/2,h*.75f+33*s,14*s,ink,true,true);box(c,RectF(32*s,h*.75f+63*s,w-32*s,h*.75f+111*s),Color.rgb(45,54,77),15*s);t(c,"BACK TO PARTY",w/2,h*.75f+94*s,13*s,cream,true,true)}
- private fun target(){tx=width*(.18f+Random.nextFloat()*.64f);ty=height*(.34f+Random.nextFloat()*.42f)}
- private fun colorRound(){prompt=Random.nextInt(4);order=intArrayOf(0,1,2,3).also{it.shuffle()}}
- private fun mathRound(){a=Random.nextInt(2,10);b=Random.nextInt(1,10);val v=a+b;answers=intArrayOf(v,v+2,v-1,v+3).also{it.shuffle()}}
- private fun finish(){screen=2;if(score>best){best=score;prefs.edit().putInt("best",best).apply()}}
- override fun onTouchEvent(e:MotionEvent):Boolean{
-  if(e.action!=MotionEvent.ACTION_UP)return true
-  val x=e.x;val y=e.y;val w=width.toFloat();val h=height.toFloat();val s=w/420f
-  if(screen==0){val l=20*s;val gap=12*s;val cw=(w-2*l-gap)/2;val ch=103*s;val top=165*s;for(i in 0..4){val xx=l+(i%2)*(cw+gap);val yy=top+(i/2)*(ch+gap);if(RectF(xx,yy,xx+cw,yy+ch).contains(x,y)){start(i);return true}}}
-  else if(screen==2){if(y in (h*.75f)..(h*.75f+55*s))start(mode)else if(y>h*.75f+58*s)screen=0}
-  else if(y<49*s&&x<100*s)screen=0
-  else when(mode){
-   0->if(playerY<=0)velocity=560*s
-   1->if(hypot(x-tx,y-ty)<58*s){score+=10;target()}else score=max(0,score-2)
-   2->{val bw=(w-66*s)/2;val bh=70*s;for(i in 0..3){val xx=22*s+(i%2)*(bw+22*s);val yy=h*.45f+(i/2)*(bh+14*s);if(RectF(xx,yy,xx+bw,yy+bh).contains(x,y)){if(order[i]==prompt)score+=10 else score=max(0,score-3);round++;if(round>=10)finish()else colorRound();break}}}
-   3->{if(System.currentTimeMillis()<revealUntil)return true;val size=min((w-64*s)/4,h*.12f);val gap=7*s;for(i in 0..15){val xx=(w-4*size-3*gap)/2+(i%4)*(size+gap);val yy=h*.30f+(i/4)*(size+gap);if(RectF(xx,yy,xx+size,yy+size).contains(x,y)&&i !in chosen&&i !in found){chosen.add(i);if(chosen.size==2){if(pairs[chosen[0]]==pairs[chosen[1]]){found.addAll(chosen);score+=20}else score=max(0,score-2);chosen.clear();if(found.size==16)finish()};break}}}
-   4->{val bw=(w-66*s)/2;val bh=62*s;for(i in 0..3){val xx=22*s+(i%2)*(bw+22*s);val yy=h*.51f+(i/2)*(bh+14*s);if(RectF(xx,yy,xx+bw,yy+bh).contains(x,y)){if(answers[i]==a+b)score+=10 else score=max(0,score-3);round++;if(round>=10)finish()else mathRound();break}}}
-  };invalidate();return true
- }
+
+private class DriftView(ctx: Context) : View(ctx) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val prefs = ctx.getSharedPreferences("rizqen_drift", Context.MODE_PRIVATE)
+    private val gold = Color.rgb(242, 183, 91)
+    private val dark = Color.rgb(10, 14, 22)
+    private var screen = 0
+    private var x = 0f; private var y = 0f; private var angle = -Math.PI.toFloat()/2
+    private var speed = 0f; private var score = 0f; private var best = prefs.getInt("best", 0)
+    private var seconds = 90f; private var last = System.nanoTime()
+    private var gas = false; private var brake = false; private var left = false; private var right = false; private var handbrake = false
+    private var drift = 0f; private var skid = mutableListOf<Pair<Float,Float>>()
+    private var flash = 0f
+    private val carColor = Color.rgb(226, 69, 58)
+
+    override fun onDraw(c: Canvas) {
+        super.onDraw(c)
+        val now = System.nanoTime()
+        val dt = ((now-last)/1e9f).coerceIn(0f, .04f); last = now
+        if (screen == 1) update(dt)
+        c.drawColor(dark)
+        if (screen == 0) menu(c) else if (screen == 1) game(c) else result(c)
+        postInvalidateOnAnimation()
+    }
+
+    private fun text(c:Canvas, s:String, px:Float, py:Float, size:Float, color:Int=Color.WHITE, center:Boolean=false, bold:Boolean=true) {
+        paint.color=color; paint.textSize=size; paint.typeface=Typeface.create("sans-serif", if(bold) Typeface.BOLD else Typeface.NORMAL)
+        paint.textAlign=if(center) Paint.Align.CENTER else Paint.Align.LEFT; c.drawText(s,px,py,paint); paint.textAlign=Paint.Align.LEFT
+    }
+    private fun round(c:Canvas, l:Float,t:Float,r:Float,b:Float,color:Int,rad:Float=18f) {
+        paint.color=color; c.drawRoundRect(l,t,r,b,rad,rad,paint)
+    }
+    private fun menu(c:Canvas) {
+        val w=width.toFloat(); val h=height.toFloat()
+        paint.shader=LinearGradient(0f,0f,w,h,Color.rgb(25,38,57),dark,Shader.TileMode.CLAMP); c.drawRect(0f,0f,w,h,paint); paint.shader=null
+        text(c,"RIZQEN",w*.08f,h*.25f,22f,gold)
+        text(c,"DRIFT",w*.08f,h*.48f,72f,Color.WHITE)
+        text(c,"OWN THE CORNER.",w*.085f,h*.58f,18f,Color.LTGRAY)
+        round(c,w*.08f,h*.70f,w*.42f,h*.86f,gold,18f)
+        text(c,"START DRIFTING",w*.25f,h*.80f,20f,dark,true)
+        text(c,"BEST  $best",w*.92f,h*.15f,17f,gold,true)
+        text(c,"FIRST PLAYABLE • TOP-DOWN DRIFT PROTOTYPE",w*.5f,h*.95f,12f,Color.LTGRAY,true,false)
+    }
+
+    private fun update(dt:Float) {
+        seconds -= dt
+        if (seconds <= 0f) { finish(); return }
+        if (gas) speed = (speed + 260f*dt).coerceAtMost(430f)
+        else speed = (speed - (if(brake) 420f else 90f)*dt).coerceAtLeast(0f)
+        if (brake) speed = (speed - 170f*dt).coerceAtLeast(0f)
+        val steer = (if(right) 1f else 0f) - (if(left) 1f else 0f)
+        val grip = if(handbrake) 2.5f else 4.5f
+        angle += steer * (0.65f + speed/430f) * dt * (if(handbrake) 2.2f else 1f)
+        val targetDrift = if(handbrake && abs(steer)>.1f && speed>100f) 1f else 0f
+        drift += (targetDrift-drift)*dt*3f
+        val lateral = sin(angle) * speed * dt * drift * .55f
+        x += cos(angle)*speed*dt - lateral
+        y += sin(angle)*speed*dt + lateral
+        val cx=width*.5f; val cy=height*.49f
+        val rx=width*.34f; val ry=height*.29f
+        val nx=(x-cx)/rx; val ny=(y-cy)/ry
+        val radius=sqrt(nx*nx+ny*ny)
+        if(radius>1.23f) { x=cx+nx/radius*rx*1.22f; y=cy+ny/radius*ry*1.22f; speed*=.82f; flash=.15f }
+        if(radius in .70f..1.12f && drift>.12f && speed>100f) score += (speed*drift*dt*.10f)
+        if(drift>.2f && speed>90f && Random.nextFloat()<.5f) { skid.add(Pair(x,y)); if(skid.size>240) skid.removeAt(0) }
+        if(skid.size>0 && speed<20f) skid.clear()
+        flash=(flash-dt).coerceAtLeast(0f)
+    }
+
+    private fun game(c:Canvas) {
+        val w=width.toFloat(); val h=height.toFloat(); val cx=w*.5f; val cy=h*.49f
+        // Night-time practice ground
+        paint.color=Color.rgb(25,34,39); c.drawRect(0f,0f,w,h,paint)
+        paint.color=Color.rgb(38,48,52); c.drawCircle(cx,cy,min(w,h)*.38f,paint)
+        paint.color=Color.rgb(21,29,34); c.drawCircle(cx,cy,min(w,h)*.235f,paint)
+        paint.color=Color.rgb(100,107,104); paint.style=Paint.Style.STROKE; paint.strokeWidth=7f
+        c.drawOval(RectF(cx-w*.34f,cy-h*.29f,cx+w*.34f,cy+h*.29f),paint)
+        paint.color=Color.rgb(210,177,112); paint.strokeWidth=2f; paint.pathEffect=DashPathEffect(floatArrayOf(18f,18f),0f)
+        c.drawOval(RectF(cx-w*.29f,cy-h*.245f,cx+w*.29f,cy+h*.245f),paint); paint.pathEffect=null; paint.style=Paint.Style.FILL
+        // skid marks
+        paint.color=Color.argb(110,5,7,9); paint.strokeWidth=5f
+        for(i in 1 until skid.size) c.drawLine(skid[i-1].first,skid[i-1].second,skid[i].first,skid[i].second,paint)
+        // simple paddock details
+        for(i in 0..9) { val a=i*PI/5; val ox=cx+cos(a).toFloat()*w*.39f; val oy=cy+sin(a).toFloat()*h*.34f; round(c,ox-8,oy-8,ox+8,oy+8,Color.rgb(222,143,65),4f) }
+        // car body
+        c.save(); c.rotate(angle*180f/PI.toFloat(),x,y)
+        round(c,x-27,y-14,x+27,y+14,Color.BLACK,7f)
+        round(c,x-24,y-12,x+24,y+12,carColor,6f)
+        round(c,x-9,y-10,x+13,y+10,Color.rgb(44,69,82),4f)
+        paint.color=Color.WHITE; c.drawRect(x+15,y-9,x+22,y-5,paint); c.drawRect(x+15,y+5,x+22,y+9,paint)
+        paint.color=gold; c.drawRect(x-24,y-9,x-20,y-5,paint); c.drawRect(x-24,y+5,x-20,y+9,paint)
+        c.restore()
+        // HUD
+        round(c,18f,14f,230f,76f,Color.argb(210,8,13,20),14f)
+        text(c,"SCORE  ${score.toInt()}",34f,42f,19f,gold)
+        text(c,"TIME  ${seconds.toInt()}s    SPEED  ${(speed*.42f).toInt()} km/h",34f,64f,13f,Color.WHITE)
+        round(c,w-160,16f,w-18,54f,Color.argb(190,8,13,20),12f)
+        text(c,"DRIFT  ${(drift*100).toInt()}%",w-89,39f,15f,if(drift>.2f) gold else Color.WHITE,true)
+        // touch controls
+        val by=h-82f
+        control(c,70f,by,"◀",left); control(c,158f,by,"▶",right)
+        control(c,w-205f,by,"BRAKE",brake); control(c,w-105f,by,"GAS",gas)
+        round(c,w*.5f-53,h-54,w*.5f+53,h-12,if(handbrake) gold else Color.rgb(67,77,87),12f)
+        text(c,"HANDBRAKE",w*.5f,h-27,12f,Color.WHITE,true)
+        if(flash>0) { paint.color=Color.argb((flash*500).toInt().coerceIn(0,80),255,70,50); c.drawRect(0f,0f,w,h,paint) }
+    }
+    private fun control(c:Canvas,cx:Float,cy:Float,label:String,active:Boolean) {
+        paint.color=if(active) gold else Color.argb(190,42,54,67); c.drawCircle(cx,cy,36f,paint)
+        text(c,label,cx,cy+6f,if(label.length>2) 11f else 25f,Color.WHITE,true)
+    }
+    private fun result(c:Canvas) {
+        val w=width.toFloat(); val h=height.toFloat()
+        paint.shader=LinearGradient(0f,0f,w,h,Color.rgb(29,43,60),dark,Shader.TileMode.CLAMP); c.drawRect(0f,0f,w,h,paint); paint.shader=null
+        text(c,"SESSION COMPLETE",w*.5f,h*.28f,23f,Color.LTGRAY,true)
+        text(c,score.toInt().toString(),w*.5f,h*.49f,72f,gold,true)
+        text(c,"DRIFT POINTS",w*.5f,h*.56f,15f,Color.WHITE,true)
+        round(c,w*.30f,h*.68f,w*.70f,h*.84f,gold,16f); text(c,"DRIVE AGAIN",w*.5f,h*.78f,20f,dark,true)
+    }
+    private fun finish() { screen=2; val s=score.toInt(); if(s>best){best=s;prefs.edit().putInt("best",best).apply()} }
+
+    override fun onTouchEvent(e:MotionEvent):Boolean {
+        val w=width.toFloat(); val h=height.toFloat()
+        if(screen==0 && e.action==MotionEvent.ACTION_UP) { if(e.x<w*.5f && e.y>h*.62f) { x=w*.5f; y=h*.49f-h*.245f; angle=0f; speed=0f; score=0f; seconds=90f; drift=0f; skid.clear(); screen=1 }; return true }
+        if(screen==2 && e.action==MotionEvent.ACTION_UP) { screen=0; return true }
+        if(screen!=1) return true
+        val bx=e.x; val by=e.y
+        fun set(v:Boolean) {
+            left=v && bx<w*.25f && by>h-145f
+            right=v && bx in (w*.25f)..(w*.49f) && by>h-145f
+            brake=v && bx in (w*.49f)..(w*.69f) && by>h-145f
+            gas=v && bx>w*.69f && by>h-145f
+            handbrake=v && bx in (w*.5f-65)..(w*.5f+65) && by>h-65f
+        }
+        when(e.action) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> set(true)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { left=false;right=false;brake=false;gas=false;handbrake=false }
+        }
+        return true
+    }
 }

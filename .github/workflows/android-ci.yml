@@ -1,7 +1,9 @@
-name: Build RIZQEN PARTY APK
+name: Build RIZQEN CONNECT Android APK
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - feature/rizqen-connect-foundation
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,7 +23,7 @@ jobs:
         run: gradle --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: RIZQEN-PARTY-FIRST-PLAYABLE-APK
+          name: RIZQEN-CONNECT-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30

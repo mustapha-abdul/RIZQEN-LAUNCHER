@@ -1,159 +1,251 @@
 package com.rizqen.city
 
-import android.app.Activity
 import android.os.Bundle
-import android.graphics.*
-import android.view.MotionEvent
-import android.view.View
-import android.content.Context
-import kotlin.math.*
-import kotlin.random.Random
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
-class MainActivity : Activity() {
+private val Blue = Color(0xFF268DB8)
+private val Ink = Color(0xFF172B3A)
+private val Muted = Color(0xFF718391)
+private val Sky = Color(0xFFE7F5FA)
+private val Back = Color(0xFFF5F8FA)
+private val Line = Color(0xFFE8EEF1)
+
+class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
-        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-        setContentView(DriftView(this))
+        window.statusBarColor = android.graphics.Color.rgb(245,248,250)
+        window.navigationBarColor = android.graphics.Color.WHITE
+        window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        setContent { ConnectApp() }
     }
 }
 
-private class DriftView(ctx: Context) : View(ctx) {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val prefs = ctx.getSharedPreferences("rizqen_drift", Context.MODE_PRIVATE)
-    private val gold = Color.rgb(242, 183, 91)
-    private val dark = Color.rgb(10, 14, 22)
-    private var screen = 0
-    private var x = 0f; private var y = 0f; private var angle = -Math.PI.toFloat()/2
-    private var speed = 0f; private var score = 0f; private var best = prefs.getInt("best", 0)
-    private var seconds = 90f; private var last = System.nanoTime()
-    private var gas = false; private var brake = false; private var left = false; private var right = false; private var handbrake = false
-    private var drift = 0f; private var skid = mutableListOf<Pair<Float,Float>>()
-    private var flash = 0f
-    private val carColor = Color.rgb(226, 69, 58)
+private enum class Page(val title: String) { Home("Home"), Discover("Discover"), Market("Market"), Inbox("Inbox"), Profile("Profile") }
 
-    override fun onDraw(c: Canvas) {
-        super.onDraw(c)
-        val now = System.nanoTime()
-        val dt = ((now-last)/1e9f).coerceIn(0f, .04f); last = now
-        if (screen == 1) update(dt)
-        c.drawColor(dark)
-        if (screen == 0) menu(c) else if (screen == 1) game(c) else result(c)
-        postInvalidateOnAnimation()
-    }
-
-    private fun text(c:Canvas, s:String, px:Float, py:Float, size:Float, color:Int=Color.WHITE, center:Boolean=false, bold:Boolean=true) {
-        paint.color=color; paint.textSize=size; paint.typeface=Typeface.create("sans-serif", if(bold) Typeface.BOLD else Typeface.NORMAL)
-        paint.textAlign=if(center) Paint.Align.CENTER else Paint.Align.LEFT; c.drawText(s,px,py,paint); paint.textAlign=Paint.Align.LEFT
-    }
-    private fun round(c:Canvas, l:Float,t:Float,r:Float,b:Float,color:Int,rad:Float=18f) {
-        paint.color=color; c.drawRoundRect(l,t,r,b,rad,rad,paint)
-    }
-    private fun menu(c:Canvas) {
-        val w=width.toFloat(); val h=height.toFloat()
-        paint.shader=LinearGradient(0f,0f,w,h,Color.rgb(25,38,57),dark,Shader.TileMode.CLAMP); c.drawRect(0f,0f,w,h,paint); paint.shader=null
-        text(c,"RIZQEN",w*.08f,h*.25f,22f,gold)
-        text(c,"DRIFT",w*.08f,h*.48f,72f,Color.WHITE)
-        text(c,"OWN THE CORNER.",w*.085f,h*.58f,18f,Color.LTGRAY)
-        round(c,w*.08f,h*.70f,w*.42f,h*.86f,gold,18f)
-        text(c,"START DRIFTING",w*.25f,h*.80f,20f,dark,true)
-        text(c,"BEST  $best",w*.92f,h*.15f,17f,gold,true)
-        text(c,"FIRST PLAYABLE • TOP-DOWN DRIFT PROTOTYPE",w*.5f,h*.95f,12f,Color.LTGRAY,true,false)
-    }
-
-    private fun update(dt:Float) {
-        seconds -= dt
-        if (seconds <= 0f) { finish(); return }
-        if (gas) speed = (speed + 260f*dt).coerceAtMost(430f)
-        else speed = (speed - (if(brake) 420f else 90f)*dt).coerceAtLeast(0f)
-        if (brake) speed = (speed - 170f*dt).coerceAtLeast(0f)
-        val steer = (if(right) 1f else 0f) - (if(left) 1f else 0f)
-        val grip = if(handbrake) 2.5f else 4.5f
-        angle += steer * (0.65f + speed/430f) * dt * (if(handbrake) 2.2f else 1f)
-        val targetDrift = if(handbrake && abs(steer)>.1f && speed>100f) 1f else 0f
-        drift += (targetDrift-drift)*dt*3f
-        val lateral = sin(angle) * speed * dt * drift * .55f
-        x += cos(angle)*speed*dt - lateral
-        y += sin(angle)*speed*dt + lateral
-        val cx=width*.5f; val cy=height*.49f
-        val rx=width*.34f; val ry=height*.29f
-        val nx=(x-cx)/rx; val ny=(y-cy)/ry
-        val radius=sqrt(nx*nx+ny*ny)
-        if(radius>1.23f) { x=cx+nx/radius*rx*1.22f; y=cy+ny/radius*ry*1.22f; speed*=.82f; flash=.15f }
-        if(radius in .70f..1.12f && drift>.12f && speed>100f) score += (speed*drift*dt*.10f)
-        if(drift>.2f && speed>90f && Random.nextFloat()<.5f) { skid.add(Pair(x,y)); if(skid.size>240) skid.removeAt(0) }
-        if(skid.size>0 && speed<20f) skid.clear()
-        flash=(flash-dt).coerceAtLeast(0f)
-    }
-
-    private fun game(c:Canvas) {
-        val w=width.toFloat(); val h=height.toFloat(); val cx=w*.5f; val cy=h*.49f
-        // Night-time practice ground
-        paint.color=Color.rgb(25,34,39); c.drawRect(0f,0f,w,h,paint)
-        paint.color=Color.rgb(38,48,52); c.drawCircle(cx,cy,min(w,h)*.38f,paint)
-        paint.color=Color.rgb(21,29,34); c.drawCircle(cx,cy,min(w,h)*.235f,paint)
-        paint.color=Color.rgb(100,107,104); paint.style=Paint.Style.STROKE; paint.strokeWidth=7f
-        c.drawOval(RectF(cx-w*.34f,cy-h*.29f,cx+w*.34f,cy+h*.29f),paint)
-        paint.color=Color.rgb(210,177,112); paint.strokeWidth=2f; paint.pathEffect=DashPathEffect(floatArrayOf(18f,18f),0f)
-        c.drawOval(RectF(cx-w*.29f,cy-h*.245f,cx+w*.29f,cy+h*.245f),paint); paint.pathEffect=null; paint.style=Paint.Style.FILL
-        // skid marks
-        paint.color=Color.argb(110,5,7,9); paint.strokeWidth=5f
-        for(i in 1 until skid.size) c.drawLine(skid[i-1].first,skid[i-1].second,skid[i].first,skid[i].second,paint)
-        // simple paddock details
-        for(i in 0..9) { val a=i*PI/5; val ox=cx+cos(a).toFloat()*w*.39f; val oy=cy+sin(a).toFloat()*h*.34f; round(c,ox-8,oy-8,ox+8,oy+8,Color.rgb(222,143,65),4f) }
-        // car body
-        c.save(); c.rotate(angle*180f/PI.toFloat(),x,y)
-        round(c,x-27,y-14,x+27,y+14,Color.BLACK,7f)
-        round(c,x-24,y-12,x+24,y+12,carColor,6f)
-        round(c,x-9,y-10,x+13,y+10,Color.rgb(44,69,82),4f)
-        paint.color=Color.WHITE; c.drawRect(x+15,y-9,x+22,y-5,paint); c.drawRect(x+15,y+5,x+22,y+9,paint)
-        paint.color=gold; c.drawRect(x-24,y-9,x-20,y-5,paint); c.drawRect(x-24,y+5,x-20,y+9,paint)
-        c.restore()
-        // HUD
-        round(c,18f,14f,230f,76f,Color.argb(210,8,13,20),14f)
-        text(c,"SCORE  ${score.toInt()}",34f,42f,19f,gold)
-        text(c,"TIME  ${seconds.toInt()}s    SPEED  ${(speed*.42f).toInt()} km/h",34f,64f,13f,Color.WHITE)
-        round(c,w-160,16f,w-18,54f,Color.argb(190,8,13,20),12f)
-        text(c,"DRIFT  ${(drift*100).toInt()}%",w-89,39f,15f,if(drift>.2f) gold else Color.WHITE,true)
-        // touch controls
-        val by=h-82f
-        control(c,70f,by,"◀",left); control(c,158f,by,"▶",right)
-        control(c,w-205f,by,"BRAKE",brake); control(c,w-105f,by,"GAS",gas)
-        round(c,w*.5f-53,h-54,w*.5f+53,h-12,if(handbrake) gold else Color.rgb(67,77,87),12f)
-        text(c,"HANDBRAKE",w*.5f,h-27,12f,Color.WHITE,true)
-        if(flash>0) { paint.color=Color.argb((flash*500).toInt().coerceIn(0,80),255,70,50); c.drawRect(0f,0f,w,h,paint) }
-    }
-    private fun control(c:Canvas,cx:Float,cy:Float,label:String,active:Boolean) {
-        paint.color=if(active) gold else Color.argb(190,42,54,67); c.drawCircle(cx,cy,36f,paint)
-        text(c,label,cx,cy+6f,if(label.length>2) 11f else 25f,Color.WHITE,true)
-    }
-    private fun result(c:Canvas) {
-        val w=width.toFloat(); val h=height.toFloat()
-        paint.shader=LinearGradient(0f,0f,w,h,Color.rgb(29,43,60),dark,Shader.TileMode.CLAMP); c.drawRect(0f,0f,w,h,paint); paint.shader=null
-        text(c,"SESSION COMPLETE",w*.5f,h*.28f,23f,Color.LTGRAY,true)
-        text(c,score.toInt().toString(),w*.5f,h*.49f,72f,gold,true)
-        text(c,"DRIFT POINTS",w*.5f,h*.56f,15f,Color.WHITE,true)
-        round(c,w*.30f,h*.68f,w*.70f,h*.84f,gold,16f); text(c,"DRIVE AGAIN",w*.5f,h*.78f,20f,dark,true)
-    }
-    private fun finish() { screen=2; val s=score.toInt(); if(s>best){best=s;prefs.edit().putInt("best",best).apply()} }
-
-    override fun onTouchEvent(e:MotionEvent):Boolean {
-        val w=width.toFloat(); val h=height.toFloat()
-        if(screen==0 && e.action==MotionEvent.ACTION_UP) { if(e.x<w*.5f && e.y>h*.62f) { x=w*.5f; y=h*.49f-h*.245f; angle=0f; speed=0f; score=0f; seconds=90f; drift=0f; skid.clear(); screen=1 }; return true }
-        if(screen==2 && e.action==MotionEvent.ACTION_UP) { screen=0; return true }
-        if(screen!=1) return true
-        val bx=e.x; val by=e.y
-        fun set(v:Boolean) {
-            left=v && bx<w*.25f && by>h-145f
-            right=v && bx in (w*.25f)..(w*.49f) && by>h-145f
-            brake=v && bx in (w*.49f)..(w*.69f) && by>h-145f
-            gas=v && bx>w*.69f && by>h-145f
-            handbrake=v && bx in (w*.5f-65)..(w*.5f+65) && by>h-65f
+@Composable
+private fun ConnectApp() {
+    var page by remember { mutableStateOf(Page.Home) }
+    var query by remember { mutableStateOf("") }
+    var composer by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    val snack = remember { SnackbarHostState() }
+    LaunchedEffect(message) { message?.let { snack.showSnackbar(it); message = null } }
+    MaterialTheme(colorScheme = lightColorScheme(primary = Blue, background = Back, surface = Color.White, onSurface = Ink)) {
+        Scaffold(
+            containerColor = Back,
+            snackbarHost = { SnackbarHost(snack) },
+            topBar = {
+                Column(Modifier.background(Color.White)) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("RIZQEN", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+                            Text("CONNECT", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                        }
+                        Surface(color = Sky, shape = CircleShape, modifier = Modifier.size(42.dp).clickable { page = Page.Profile }) {
+                            Box(contentAlignment = Alignment.Center) { Text("R", color = Blue, fontWeight = FontWeight.Bold, fontSize = 18.sp) }
+                        }
+                        IconButton(onClick = { message = "Notifications will be connected in a later phase." }) { Icon(Icons.Default.NotificationsNone, "Notifications", tint = Ink) }
+                    }
+                    Row(Modifier.padding(start = 20.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Info, null, tint = Muted, modifier = Modifier.size(13.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("EARLY PREVIEW  •  SAMPLE CONTENT", color = Muted, fontSize = 10.sp, letterSpacing = 1.sp)
+                    }
+                    HorizontalDivider(color = Line)
+                }
+            },
+            bottomBar = {
+                NavigationBar(containerColor = Color.White) {
+                    Page.values().forEach { p ->
+                        val icon = when(p) {
+                            Page.Home -> Icons.Default.Home
+                            Page.Discover -> Icons.Default.Explore
+                            Page.Market -> Icons.Default.Storefront
+                            Page.Inbox -> Icons.Default.ChatBubbleOutline
+                            Page.Profile -> Icons.Default.PersonOutline
+                        }
+                        NavigationBarItem(selected = page == p, onClick = { page = p }, icon = { Icon(icon, p.title) }, label = { Text(p.title, fontSize = 10.sp) })
+                    }
+                }
+            },
+            floatingActionButton = {
+                if (page == Page.Home) FloatingActionButton(onClick = { composer = true }, containerColor = Blue, contentColor = Color.White) { Icon(Icons.Default.Add, "Create update") }
+            }
+        ) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                when(page) {
+                    Page.Home -> HomePage(onDiscover = { page = Page.Discover }, onMessage = { message = it })
+                    Page.Discover -> BrowsePage("Discover businesses", "Search businesses, sectors and professionals", query, { query = it }, onMessage = { message = it })
+                    Page.Market -> BrowsePage("Marketplace", "Explore product and service categories", query, { query = it }, onMessage = { message = it }, market = true)
+                    Page.Inbox -> EmptyPage("Your business inbox", "Private and group messaging will be connected after the secure backend is ready.", Icons.Default.Forum)
+                    Page.Profile -> EmptyPage("Your RIZQEN profile", "Account registration, personal profiles and business pages are planned for the authentication phase.", Icons.Default.Person)
+                }
+            }
         }
-        when(e.action) {
-            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> set(true)
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { left=false;right=false;brake=false;gas=false;handbrake=false }
+        if(composer) {
+            var draft by remember { mutableStateOf("") }
+            AlertDialog(onDismissRequest = { composer = false }, title = { Text("Create an update") },
+                text = { Column {
+                    Text("Compose a business update preview.", color = Muted, fontSize = 12.sp)
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(value = draft, onValueChange = { draft = it }, placeholder = { Text("What would you like to share?") }, minLines = 3)
+                    Text("Publishing is disabled until accounts and the feed service are connected.", color = Muted, fontSize = 10.sp)
+                } },
+                confirmButton = { TextButton(onClick = { composer = false; message = "Preview only — nothing was published." }) { Text("Done") } },
+                dismissButton = { TextButton(onClick = { composer = false }) { Text("Cancel") } })
         }
-        return true
     }
+}
+
+@Composable
+private fun HomePage(onDiscover: () -> Unit, onMessage: (String) -> Unit) {
+    LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
+        item {
+            Text("Good morning", color = Muted, fontSize = 13.sp)
+            Text("Grow your business network.", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SummaryTile("Businesses", "Find partners", Icons.Default.Business, Modifier.weight(1f), onDiscover)
+                SummaryTile("Opportunities", "Explore ideas", Icons.Default.Handshake, Modifier.weight(1f), onDiscover)
+            }
+        }
+        item { Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Explore sectors", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            TextButton(onClick = onDiscover) { Text("See all") }
+        } }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectorPill("Agriculture", Icons.Default.Eco, onDiscover)
+                SectorPill("Technology", Icons.Default.Devices, onDiscover)
+                SectorPill("Fashion", Icons.Default.Checkroom, onDiscover)
+            }
+        }
+        item {
+            Text("Network updates", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("Illustrative sample posts", color = Muted, fontSize = 11.sp)
+        }
+        items(listOf(
+            Triple("Northfield Agro Hub", "Agriculture • Kano", "Connecting farms and food retailers with dependable local supply networks."),
+            Triple("Luma Creative Studio", "Design & technology • Abuja", "Helping growing Nigerian businesses build stronger digital experiences.")
+        )) { post ->
+            FeedCard(post.first, post.second, post.third, onMessage)
+        }
+        item { Footnote() }
+    }
+}
+
+@Composable
+private fun SummaryTile(title: String, sub: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier, click: () -> Unit) {
+    Card(modifier.clickable { click() }, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
+        Column(Modifier.padding(15.dp)) {
+            Icon(icon, null, tint = Blue)
+            Spacer(Modifier.height(12.dp))
+            Text(title, color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(sub, color = Blue, fontSize = 11.sp)
+        }
+    }
+}
+
+@Composable
+private fun SectorPill(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, click: () -> Unit) {
+    Surface(onClick = click, color = Color.White, shape = RoundedCornerShape(13.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
+        Row(Modifier.padding(horizontal = 10.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = Blue, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(5.dp))
+            Text(label, color = Ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun FeedCard(name: String, category: String, body: String, onMessage: (String) -> Unit) {
+    var liked by remember { mutableStateOf(false) }
+    var saved by remember { mutableStateOf(false) }
+    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(20.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
+        Column(Modifier.padding(15.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(40.dp).clip(CircleShape).background(Sky), contentAlignment = Alignment.Center) { Text(name.take(1), color = Blue, fontWeight = FontWeight.Bold) }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(name, color = Ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(category, color = Muted, fontSize = 10.sp)
+                }
+                Icon(Icons.Default.MoreHoriz, null, tint = Muted)
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(body, color = Ink, fontSize = 13.sp, lineHeight = 19.sp)
+            Spacer(Modifier.height(12.dp))
+            Box(Modifier.fillMaxWidth().height(85.dp).clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(listOf(Sky, Color(0xFFD9EAF1)))), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.BusinessCenter, null, tint = Blue.copy(alpha = .55f), modifier = Modifier.size(34.dp))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { liked = !liked }) { Icon(if(liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null, tint = if(liked) Color.Red else Muted); Text(if(liked) "Liked" else "Like") }
+                TextButton(onClick = { onMessage("Comments require the live feed backend.") }) { Icon(Icons.Default.ModeComment, null); Text("Comment") }
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = { saved = !saved; onMessage(if(saved) "Saved in this preview session." else "Removed from preview saves.") }) { Icon(if(saved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder, null, tint = Blue) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BrowsePage(title: String, subtitle: String, query: String, onQuery: (String) -> Unit, onMessage: (String) -> Unit, market: Boolean = false) {
+    Column(Modifier.fillMaxSize().padding(18.dp)) {
+        Text(title, color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        Text(subtitle, color = Muted, fontSize = 12.sp)
+        Spacer(Modifier.height(15.dp))
+        OutlinedTextField(value = query, onValueChange = onQuery, modifier = Modifier.fillMaxWidth(), placeholder = { Text("Search here...") }, leadingIcon = { Icon(Icons.Default.Search, null) }, singleLine = true, shape = RoundedCornerShape(15.dp))
+        Spacer(Modifier.height(14.dp))
+        val categories = if(market) listOf("Products", "Services", "Supplier directory", "Featured listings", "Wholesale", "Retail") else listOf("Agriculture", "Technology", "Fashion & textiles", "Real estate", "Manufacturing", "Food & hospitality", "Transportation", "Education", "Construction", "Retail & wholesale")
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(categories.filter { it.contains(query, true) }) { item ->
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White).clickable { onMessage("$item is a preview category. Live results are not connected.") }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(color = Sky, shape = RoundedCornerShape(10.dp)) { Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) { Icon(if(market) Icons.Default.Storefront else Icons.Default.Business, null, tint = Blue) } }
+                    Spacer(Modifier.width(12.dp))
+                    Text(item, color = Ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Icon(Icons.Default.ChevronRight, null, tint = Muted)
+                }
+            }
+            item { Footnote() }
+        }
+    }
+}
+
+@Composable
+private fun EmptyPage(title: String, detail: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Box(Modifier.size(78.dp).clip(CircleShape).background(Sky), contentAlignment = Alignment.Center) { Icon(icon, null, tint = Blue, modifier = Modifier.size(36.dp)) }
+        Spacer(Modifier.height(18.dp))
+        Text(title, color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        Text(detail, color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+        Spacer(Modifier.height(16.dp))
+        Text("This area is planned; it is not a working live service yet.", color = Muted, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun Footnote() {
+    Text("RIZQEN CONNECT • Interface foundation only. Sample content; live accounts, messaging, marketplace data and backend services are not connected.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp, modifier = Modifier.padding(vertical = 12.dp))
 }
